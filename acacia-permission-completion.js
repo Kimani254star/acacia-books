@@ -35,7 +35,7 @@
   window.__acxUMTabs = true;
 
   var TAB_KEY = 'acxUMActiveTab';
-  var TABS = [['users', '👥 Users'], ['roles', '🛡️ Roles'], ['perms', '🔐 Permissions']];
+  var TABS = [['users', '👥 Users'], ['roles', '🛡️ Roles'], ['perms', '🔐 Permissions'], ['reports', '📈 Reports']];
   var panes = {}, bar = null, active = 'users';
   var P = { type: 'role', id: '', perms: null, dirty: false };
 
@@ -134,6 +134,7 @@
     new MutationObserver(route).observe(root, { childList: true });
     buildUsersToolbar();
     buildPerms();
+    buildReps();
     var saved = '';
     try { saved = sessionStorage.getItem(TAB_KEY) || ''; } catch (e) {}
     setTab(panes[saved] ? saved : 'users');
@@ -167,6 +168,7 @@
     if (name === 'users') decorateUsers();
     if (name === 'roles') { try { if (API()) API().renderRoles(); } catch (e) {} decorateRoles(); }
     if (name === 'perms') renderPerms(true);
+    if (name === 'reports') renderReps(true);
   }
 
   /* ---------- USERS tab ---------- */
@@ -642,6 +644,139 @@
       });
     }
   });
+
+
+  /* ---------- REPORTS tab: choose which reports each user can open ---------- */
+  var R = { idx: '', mode: 'all', sel: {}, dirty: false };
+
+  function repList() { try { return window.acxCollectReports ? window.acxCollectReports() : []; } catch (e) { return []; } }
+  function companyUsers() {
+    var out = [];
+    allUsers().forEach(function (u, i) { if (String(u.companyId || '') === cid()) out.push({ u: u, i: i }); });
+    return out;
+  }
+
+  function buildReps() {
+    var pane = panes.reports;
+    if (!pane) return;
+    pane.innerHTML =
+      '<h3 class="text-sm font-bold mb-1">📈 Report Access</h3>' +
+      '<p class="text-xs text-gray-600 mb-2">Choose a user, then decide whether they can open <b>all reports</b> or <b>only the reports you tick</b>. Admins always see every report.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
+      '<select id="acxrepUser" class="p-2 border rounded" style="min-width:240px"></select>' +
+      '<label class="text-sm" style="display:flex;gap:4px;align-items:center"><input type="radio" name="acxrepMode" value="all"> All reports</label>' +
+      '<label class="text-sm" style="display:flex;gap:4px;align-items:center"><input type="radio" name="acxrepMode" value="limited"> Only selected</label>' +
+      '<button type="button" class="acxum-btn" data-acxrep-save>💾 Save</button>' +
+      '<span id="acxrepState" class="text-sm text-gray-600"></span></div>' +
+      '<div id="acxrepTools" style="display:none;margin-bottom:8px;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<input id="acxrepSearch" class="p-2 border rounded" placeholder="Search reports" style="min-width:220px">' +
+      '<button type="button" class="acxum-btn alt" data-acxrep-all>Select all</button>' +
+      '<button type="button" class="acxum-btn alt" data-acxrep-none>Clear</button>' +
+      '<span id="acxrepCount" class="text-sm"></span></div>' +
+      '<div id="acxrepList" style="max-height:60vh;overflow:auto;border:1px solid #d1d5db;border-radius:6px;padding:8px"></div>';
+  }
+
+  function loadRep() {
+    var u = R.idx !== '' ? allUsers()[+R.idx] : null;
+    R.sel = {};
+    R.mode = 'all';
+    if (u) {
+      R.mode = u.reportAccessMode === 'limited' ? 'limited' : 'all';
+      (Array.isArray(u.reports) ? u.reports : []).forEach(function (id) { R.sel[id] = true; });
+    }
+    R.dirty = false;
+  }
+
+  function renderReps(reload) {
+    if (!$('acxrepUser')) return;
+    var us = companyUsers(), sel = $('acxrepUser');
+    if (R.idx === '' || !us.some(function (x) { return String(x.i) === String(R.idx); })) {
+      var first = us.filter(function (x) { return String(x.u.role || '').toLowerCase() !== 'admin'; })[0] || us[0];
+      R.idx = first ? String(first.i) : '';
+      reload = true;
+    }
+    sel.innerHTML = us.map(function (x) {
+      var role = x.u.role === 'custom' ? (x.u.customRole || 'custom') : (x.u.role || '');
+      return '<option value="' + x.i + '"' + (String(x.i) === String(R.idx) ? ' selected' : '') + '>' + esc(x.u.username || x.u.email) + ' (' + esc(role) + ')</option>';
+    }).join('');
+    if (reload) loadRep();
+    drawReps();
+  }
+
+  function drawReps() {
+    var list = $('acxrepList'), u = R.idx !== '' ? allUsers()[+R.idx] : null;
+    if (!list) return;
+    var isAdmin = !!u && String(u.role || '').toLowerCase() === 'admin';
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="acxrepMode"]'), function (r) { r.checked = r.value === R.mode; r.disabled = isAdmin; });
+    var tools = $('acxrepTools');
+    if (tools) tools.style.display = (R.mode === 'limited' && !isAdmin) ? 'flex' : 'none';
+    if (!u) { list.innerHTML = '<div style="color:#6b7280;padding:8px">No users yet.</div>'; return; }
+    if (isAdmin) { list.innerHTML = '<div style="color:#6b7280;padding:8px">Admins always have access to every report.</div>'; return; }
+    if (R.mode !== 'limited') { list.innerHTML = '<div style="color:#166534;padding:8px">✔ This user can open all reports. Choose “Only selected” to limit them.</div>'; $('acxrepCount').textContent = ''; return; }
+    var reps = repList();
+    if (!reps.length) {
+      list.innerHTML = '<div style="color:#b45309;padding:8px">The report list has not loaded yet. Open the <b>Reports Hub</b> once, then come back and click Refresh.</div>' +
+        '<button type="button" class="acxum-btn alt" data-acxrep-refresh>↻ Refresh</button>';
+      return;
+    }
+    var q = (($('acxrepSearch') || {}).value || '').toLowerCase().trim(), by = {}, order = [];
+    reps.forEach(function (r) { if (!by[r.cat]) { by[r.cat] = []; order.push(r.cat); } by[r.cat].push(r); });
+    var h = '';
+    order.forEach(function (cat) {
+      var rows = by[cat].filter(function (r) { return !q || (r.label + ' ' + cat).toLowerCase().indexOf(q) > -1; });
+      if (!rows.length) return;
+      h += '<div style="font-weight:700;color:#1e3a8a;margin:8px 0 2px">' + esc(cat) + '</div>';
+      rows.forEach(function (r) {
+        h += '<label style="display:flex;gap:6px;align-items:center;padding:2px 4px;font-size:13px"><input type="checkbox" class="acxrep-cb" value="' + esc(r.id) + '"' + (R.sel[r.id] ? ' checked' : '') + '> ' + esc(r.label) + '</label>';
+      });
+    });
+    list.innerHTML = h || '<div style="color:#6b7280;padding:8px">No reports match.</div>';
+    repCount(reps.length);
+  }
+
+  function repCount(total) {
+    var n = Object.keys(R.sel).filter(function (k) { return R.sel[k]; }).length, el = $('acxrepCount');
+    if (el) el.innerHTML = '<b>' + n + '</b> of ' + (total || repList().length) + ' reports allowed' + (R.dirty ? ' <span style="color:#b45309;font-weight:600">● Unsaved</span>' : '');
+  }
+
+  function saveReps() {
+    var list = allUsers(), u = R.idx !== '' ? list[+R.idx] : null;
+    if (!u) return;
+    if (String(u.role || '').toLowerCase() === 'admin') { alert('Admins always see every report.'); return; }
+    var chosen = Object.keys(R.sel).filter(function (k) { return R.sel[k]; });
+    if (R.mode === 'limited' && !chosen.length && !confirm('No reports are ticked, so this user will not be able to open any report. Continue?')) return;
+    u.reportAccessMode = R.mode === 'limited' ? 'limited' : 'all';
+    u.reports = R.mode === 'limited' ? chosen : [];
+    saveUsers(list);
+    log('Edit Report Access', (R.mode === 'limited' ? 'Limited ' : 'All reports for ') + (u.username || u.email) + (R.mode === 'limited' ? ' to ' + chosen.length + ' report(s)' : ''));
+    try { if (isSelf(u)) { var cu = me(); cu.reportAccessMode = u.reportAccessMode; cu.reports = u.reports.slice(); localStorage.setItem('loggedInUser', JSON.stringify(cu)); } } catch (e) {}
+    R.dirty = false;
+    repCount();
+    var st = $('acxrepState');
+    if (st) { st.textContent = '✅ Saved'; setTimeout(function () { if (st.textContent === '✅ Saved') st.textContent = ''; }, 2500); }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-acxrep-save],[data-acxrep-all],[data-acxrep-none],[data-acxrep-refresh]') : null;
+    if (!t) return;
+    if (t.hasAttribute('data-acxrep-save')) saveReps();
+    else if (t.hasAttribute('data-acxrep-refresh')) drawReps();
+    else {
+      var on = t.hasAttribute('data-acxrep-all');
+      Array.prototype.forEach.call(document.querySelectorAll('#acxrepList .acxrep-cb'), function (c) { c.checked = on; R.sel[c.value] = on; });
+      R.dirty = true; repCount();
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t) return;
+    if (t.id === 'acxrepUser') {
+      if (R.dirty && !confirm('You have unsaved report changes. Discard them?')) { t.value = R.idx; return; }
+      R.idx = t.value; loadRep(); drawReps();
+    } else if (t.name === 'acxrepMode') { R.mode = t.value; R.dirty = true; drawReps(); }
+    else if (t.classList && t.classList.contains('acxrep-cb')) { R.sel[t.value] = t.checked; R.dirty = true; repCount(); }
+  });
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'acxrepSearch') drawReps(); });
 
   /* ---------- boot ---------- */
   function boot() {
