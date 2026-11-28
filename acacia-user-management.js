@@ -23,6 +23,9 @@
   function saveUsers(a) {
     localStorage.setItem('users', JSON.stringify(a));
     try { if (window.uploadLocalStorage) window.uploadLocalStorage(); } catch (e) {}
+    /* login reads the cloud account record (app_accounts) and lets it override the local copy,
+       so permission/module changes must be pushed there too or that user logs in with old access */
+    try { if (window.__acxPushAccounts) window.__acxPushAccounts(); } catch (e) {}
   }
   function API() { return window.__acxRoles || null; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
