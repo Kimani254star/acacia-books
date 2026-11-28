@@ -25,7 +25,18 @@
     try { if (window.uploadLocalStorage) window.uploadLocalStorage(); } catch (e) {}
     /* login reads the cloud account record (app_accounts) and lets it override the local copy,
        so permission/module changes must be pushed there too or that user logs in with old access */
-    try { if (window.__acxPushAccounts) window.__acxPushAccounts(); } catch (e) {}
+    return syncResult();
+  }
+  /* push to the cloud and tell the admin plainly if it did not work */
+  function syncResult() {
+    try {
+      if (!window.__acxPushAccounts) return Promise.resolve();
+      return Promise.resolve(window.__acxPushAccounts()).then(function (r) {
+        if (r && r.ok === false) alert('⚠️ Saved on this device, but NOT synced to the cloud, so this user will still log in with their OLD access on other devices.\n\n' + (r.error || 'Unknown error') + '\n\nFix the error above, then click Save again.');
+        else { var el = document.getElementById('acxumPState') || document.getElementById('acxrepState'); if (el) { el.textContent = '✅ Saved and synced to cloud'; setTimeout(function () { if (/synced/.test(el.textContent)) el.textContent = ''; }, 3000); } }
+        return r;
+      }, function () {});
+    } catch (e) { return Promise.resolve(); }
   }
   function API() { return window.__acxRoles || null; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
