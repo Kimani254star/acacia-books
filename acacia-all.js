@@ -1441,9 +1441,9 @@
     var tb = el("invoiceTable"); if (!tb) return;
     var list = jget("invoices", []);
     [].forEach.call(tb.querySelectorAll("tr"), function (tr) {
-      if (tr.getAttribute("data-acx-del") || !tr.cells || tr.cells.length < 11) return;
+      if (tr.getAttribute("data-acx-delivery-mark") || !tr.cells || tr.cells.length < 11) return;
       var no = tr.cells[1].textContent.trim(), inv = list.filter(function (x) { return invNo(x) === no; })[0]; if (!inv) return;
-      tr.setAttribute("data-acx-del", "1");
+      tr.setAttribute("data-acx-delivery-mark", "1");
       var st = deliveryState(inv); if (!st.label) return;
       var s = D.createElement("div"); s.className = "text-xs mt-1"; s.style.color = st.done ? "#15803d" : (st.d > 0 ? "#b45309" : "#6b7280"); s.textContent = "\ud83d\ude9a " + st.label;
       tr.cells[10].appendChild(s);
