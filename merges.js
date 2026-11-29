@@ -2671,8 +2671,16 @@ window.bulkEditAccounts=function(){if(typeof window.requirePermission==="functio
       return c && c.plan ? c.plan : "";
     } catch (e) { return ""; }
   }
+  /* a team member has no plan of his own: he gets the plan of his company's admin (not this browser's default "Free") */
+  function adminPlan(u) {
+    try {
+      var id = String((u && u.companyId) || ""), list = JSON.parse(localStorage.getItem("users") || "[]") || [];
+      var a = list.filter(function (x) { return x && String(x.companyId || "") === id && String(x.role || "").toLowerCase() === "admin" && x.plan; })[0];
+      return a ? a.plan : "";
+    } catch (e) { return ""; }
+  }
   function planIndex(u) {
-    var p = (u && u.plan) || companyPlan(u) || localStorage.getItem("selectedPlan") || "";
+    var p = (u && u.plan) || companyPlan(u) || adminPlan(u) || localStorage.getItem("selectedPlan") || "";
     var n = String(p).toLowerCase().replace(/[\s-]+/g, "_");
     if (n === "allaccess") n = "all_access";
     return ORDER.indexOf(n);                               /* -1 = unknown plan: do not filter by plan */
