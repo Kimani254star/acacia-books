@@ -1279,7 +1279,7 @@ Enter how many KES equal 1 `+l+":"));if(!(v>0))return void alert("Account not cr
     <div class="funds-bank-card-sub">${i.join(" · ")}</div>
   </div>
 
-  <div class="funds-bank-card-balance">${n2.currency} ${l}</div>
+  <div data-no-i18n="1" class="funds-bank-card-balance">${n2.currency} ${l}</div>
 
   <div class="funds-bank-card-actions">
 
