@@ -71,5 +71,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/support.js": {
+      "maxDuration": 30
+    }
+  }
 }
