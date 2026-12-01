@@ -4,7 +4,7 @@
      from the cache: the second visit loads without re-downloading ~5 MB of code.
    - Images/icons are served from cache and refreshed in the background.
    Cross-origin requests (Supabase, CDNs) are never touched. */
-var V = 'acx-books-v2';
+var V = 'acx-books-v3';
 var SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'acaciabooks-logo.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); })); }).then(function () { return self.skipWaiting(); }));
