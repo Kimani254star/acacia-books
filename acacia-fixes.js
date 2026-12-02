@@ -71,3 +71,54 @@ Period: `+(b.period||"")+`
 
 `+(b.months||[]).map(function(m){return(m.label||m.month||m.period||"Period")+": KES "+(Number(m.amount)||0).toLocaleString()}).join(`
 `)}window.previewBudget=function(i){var b=(window.budgets||[])[i];if(b){var w=window.open("","_blank","width=850,height=700");w&&(w.document.write('<html><head><title>Budget Preview</title></head><body><pre style="white-space:pre-wrap;font-family:Arial">'+esc(budgetText(b))+"</pre></body></html>"),w.document.close())}},window.downloadBudgetText=function(i){var b=(window.budgets||[])[i];if(b){var blob=new Blob([budgetText(b)],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob),a.download="Budget-"+(b.account||i+1)+".txt",a.click(),URL.revokeObjectURL(a.href)}},window.toggleBudgetMenu=function(i){document.querySelectorAll("[id^=budgetMenu-]").forEach(function(m2){m2.id!=="budgetMenu-"+i&&m2.classList.add("hidden")});var m=document.getElementById("budgetMenu-"+i);m&&m.classList.toggle("hidden")},window.cloneBudget=function(i){var arr=window.budgets||[],b=arr[i];if(b){var c=JSON.parse(JSON.stringify(b));c.id="budget_"+Date.now(),c.name=(c.name||c.account||"Budget")+" Copy",c.title=(c.title||c.name||c.account||"Budget")+" Copy",arr.push(c),window.budgets=arr,localStorage.setItem("budgets",JSON.stringify(arr)),typeof renderBudgets=="function"&&renderBudgets(),alert("Budget cloned.")}},window.printBudgetPDF=function(i){var b=(window.budgets||[])[i];if(b){var w=window.open("","_blank","width=850,height=700");w&&(w.document.write('<html><head><title>Budget Print</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px;text-align:left}</style></head><body><h2>Budget</h2><pre style="white-space:pre-wrap">'+esc(budgetText(b))+"</pre></body></html>"),w.document.close(),w.focus(),setTimeout(function(){w.print()},300))}},window.emailBudget=function(i){var b=(window.budgets||[])[i];b&&(location.href="mailto:?subject="+encodeURIComponent("Budget - "+(b.account||b.title||"Budget"))+"&body="+encodeURIComponent(budgetText(b)))};var oldBudgetRender=window.renderBudgets;typeof oldBudgetRender=="function"&&(window.renderBudgets=function(){oldBudgetRender.apply(this,arguments);var list=document.getElementById("budgetPlansList");list&&Array.prototype.forEach.call(list.children,function(card,i){var actions=card.querySelector(".mt-2.flex.gap-1")||card.querySelector('[class*="flex"][class*="gap-1"]')||card.querySelector(".flex");actions&&(actions.innerHTML='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:relative"><button onclick="previewBudget('+i+')" class="border px-2 py-1 rounded">Preview</button><button onclick="editBudget('+i+')" class="border px-2 py-1 rounded">Edit</button><button onclick="deleteBudget('+i+')" class="border px-2 py-1 rounded">Delete</button><span style="position:relative;display:inline-block"><button onclick="toggleBudgetMenu('+i+')" class="border px-2 py-1 rounded">More ▾</button><span id="budgetMenu-'+i+'" class="hidden absolute right-0 bg-white border shadow z-50 min-w-32"><button onclick="cloneBudget('+i+')" class="block w-full text-left p-2">Clone</button><button onclick="downloadBudgetText('+i+')" class="block w-full text-left p-2">Download</button><button onclick="printBudgetPDF('+i+')" class="block w-full text-left p-2">Print</button><button onclick="emailBudget('+i+')" class="block w-full text-left p-2">Email</button></span></span></div>')})}),document.readyState==="loading"?document.addEventListener("DOMContentLoaded",deptFill):deptFill()})();
+
+try{(function(){"use strict";
+/* Theme fix: sidebars follow the organisation theme colour (--acx-primary / --acx-sidebar-text). */
+if(window.__acxSidebarTheme)return;window.__acxSidebarTheme=!0;
+var CSS=
+"#sidebar,#rightSidebar{background-color:var(--acx-primary,#000)!important;color:var(--acx-sidebar-text,#fff)!important}"+
+"#sidebar a,#sidebar button,#sidebar li,#sidebar summary,#sidebar label,#sidebar p,#sidebar span,#sidebar h1,#sidebar h2,#sidebar h3,#sidebarOrgName,#rightSidebar a,#rightSidebar button,#rightSidebar span{color:var(--acx-sidebar-text,#fff)!important}"+
+"#sidebar a:hover,#sidebar button:hover,#sidebar li:hover,#rightSidebar a:hover,#rightSidebar button:hover{background-color:rgba(255,255,255,.16)!important;color:var(--acx-sidebar-text,#fff)!important}"+
+".reports-sidebar{background:var(--acx-primary,#fff)!important;color:var(--acx-sidebar-text,#0f172a)!important;border-right-color:rgba(255,255,255,.18)!important}"+
+".reports-sidebar li,.reports-sidebar-list li{color:var(--acx-sidebar-text,#0f172a)!important}"+
+".reports-sidebar li:hover{background:rgba(255,255,255,.14)!important}"+
+".reports-sidebar li.active{background:var(--acx-accent,#facc15)!important;color:var(--acx-on-accent,#111827)!important}"+
+".reports-sidebar-list .rep-cat-header{background:rgba(255,255,255,.1)!important;color:var(--acx-sidebar-text,#0f172a)!important;border-bottom-color:rgba(255,255,255,.18)!important}"+
+".reports-sidebar-list .rep-cat-header:hover{background:rgba(255,255,255,.2)!important}"+
+".reports-sidebar-list .rep-cat-caret,.reports-sidebar-list .rep-cat-count{color:var(--acx-sidebar-text,#64748b)!important;opacity:.8}";
+function inject(){var s=document.getElementById("acxSidebarThemeFix");if(!s){s=document.createElement("style");s.id="acxSidebarThemeFix"}
+if(s.textContent!==CSS)s.textContent=CSS;
+/* keep this style last so it wins over earlier equal-specificity rules */
+if(document.head&&document.head.lastElementChild!==s)document.head.appendChild(s)}
+function syncInline(){try{var p=getComputedStyle(document.documentElement).getPropertyValue("--acx-primary").trim();if(!p)return;
+["sidebar","rightSidebar"].forEach(function(id){var e=document.getElementById(id);if(e&&e.style.backgroundColor&&e.style.getPropertyValue("background-color")!==p)e.style.setProperty("background-color",p,"important")})}catch(e){}}
+function run(){inject();syncInline()}
+var t;function later(){clearTimeout(t);t=setTimeout(run,60)}
+function start(){run();setTimeout(run,800);setTimeout(run,3000);
+try{new MutationObserver(later).observe(document.head,{childList:!0,subtree:!0,characterData:!0})}catch(e){}
+window.addEventListener("storage",later)}
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
+})()}catch(e){console.error("[acacia sidebar theme fix]",e)}
+
+try{(function(){"use strict";
+/* Dashboard: Overview / Graphs tabs (Overview = KPI cards + bank table, Graphs = charts) */
+if(window.__acxDashTabs)return;window.__acxDashTabs=!0;
+var CSS=".acx-dash-tabs{display:flex;gap:6px;border-bottom:1px solid rgba(128,128,128,.3);margin:0 0 16px}"+
+".acx-dash-tab{padding:8px 16px;border:0;background:transparent;cursor:pointer;font-size:13px;font-weight:500;color:inherit;opacity:.65;border-bottom:3px solid transparent;margin-bottom:-1px;border-radius:6px 6px 0 0}"+
+".acx-dash-tab:hover{opacity:1;background:rgba(128,128,128,.1)}"+
+".acx-dash-tab.active{opacity:1;font-weight:700;color:var(--acx-primary,#1e3a8a);border-bottom-color:var(--acx-primary,#1e3a8a)}";
+var st=document.createElement("style");st.id="acxDashTabsStyle";st.textContent=CSS;document.head.appendChild(st);
+function resizeCharts(){try{var pane=document.getElementById("acxDashGraphs");if(!pane)return;
+if(window.Chart&&Chart.getChart){pane.querySelectorAll("canvas").forEach(function(c){var ch=Chart.getChart(c);if(ch){ch.resize();ch.update("none")}})}
+window.dispatchEvent(new Event("resize"))}catch(e){}}
+window.acxDashTab=function(name){
+ name=name==="graphs"?"graphs":"overview";
+ var o=document.getElementById("acxDashOverview"),g=document.getElementById("acxDashGraphs");if(!o||!g)return;
+ o.style.display=name==="overview"?"":"none";g.style.display=name==="graphs"?"":"none";
+ document.querySelectorAll("#acxDashTabs .acx-dash-tab").forEach(function(b){var on=b.getAttribute("data-dash-tab")===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false")});
+ try{sessionStorage.setItem("acx_dashTab",name)}catch(e){}
+ if(name==="graphs"){resizeCharts();setTimeout(resizeCharts,120);setTimeout(resizeCharts,500)}
+};
+function init(){var v="overview";try{v=sessionStorage.getItem("acx_dashTab")||"overview"}catch(e){}window.acxDashTab(v)}
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",init):init();
+})()}catch(e){console.error("[acacia dashboard tabs]",e)}
