@@ -73,30 +73,35 @@ Period: `+(b.period||"")+`
 `)}window.previewBudget=function(i){var b=(window.budgets||[])[i];if(b){var w=window.open("","_blank","width=850,height=700");w&&(w.document.write('<html><head><title>Budget Preview</title></head><body><pre style="white-space:pre-wrap;font-family:Arial">'+esc(budgetText(b))+"</pre></body></html>"),w.document.close())}},window.downloadBudgetText=function(i){var b=(window.budgets||[])[i];if(b){var blob=new Blob([budgetText(b)],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob),a.download="Budget-"+(b.account||i+1)+".txt",a.click(),URL.revokeObjectURL(a.href)}},window.toggleBudgetMenu=function(i){document.querySelectorAll("[id^=budgetMenu-]").forEach(function(m2){m2.id!=="budgetMenu-"+i&&m2.classList.add("hidden")});var m=document.getElementById("budgetMenu-"+i);m&&m.classList.toggle("hidden")},window.cloneBudget=function(i){var arr=window.budgets||[],b=arr[i];if(b){var c=JSON.parse(JSON.stringify(b));c.id="budget_"+Date.now(),c.name=(c.name||c.account||"Budget")+" Copy",c.title=(c.title||c.name||c.account||"Budget")+" Copy",arr.push(c),window.budgets=arr,localStorage.setItem("budgets",JSON.stringify(arr)),typeof renderBudgets=="function"&&renderBudgets(),alert("Budget cloned.")}},window.printBudgetPDF=function(i){var b=(window.budgets||[])[i];if(b){var w=window.open("","_blank","width=850,height=700");w&&(w.document.write('<html><head><title>Budget Print</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px;text-align:left}</style></head><body><h2>Budget</h2><pre style="white-space:pre-wrap">'+esc(budgetText(b))+"</pre></body></html>"),w.document.close(),w.focus(),setTimeout(function(){w.print()},300))}},window.emailBudget=function(i){var b=(window.budgets||[])[i];b&&(location.href="mailto:?subject="+encodeURIComponent("Budget - "+(b.account||b.title||"Budget"))+"&body="+encodeURIComponent(budgetText(b)))};var oldBudgetRender=window.renderBudgets;typeof oldBudgetRender=="function"&&(window.renderBudgets=function(){oldBudgetRender.apply(this,arguments);var list=document.getElementById("budgetPlansList");list&&Array.prototype.forEach.call(list.children,function(card,i){var actions=card.querySelector(".mt-2.flex.gap-1")||card.querySelector('[class*="flex"][class*="gap-1"]')||card.querySelector(".flex");actions&&(actions.innerHTML='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:relative"><button onclick="previewBudget('+i+')" class="border px-2 py-1 rounded">Preview</button><button onclick="editBudget('+i+')" class="border px-2 py-1 rounded">Edit</button><button onclick="deleteBudget('+i+')" class="border px-2 py-1 rounded">Delete</button><span style="position:relative;display:inline-block"><button onclick="toggleBudgetMenu('+i+')" class="border px-2 py-1 rounded">More ▾</button><span id="budgetMenu-'+i+'" class="hidden absolute right-0 bg-white border shadow z-50 min-w-32"><button onclick="cloneBudget('+i+')" class="block w-full text-left p-2">Clone</button><button onclick="downloadBudgetText('+i+')" class="block w-full text-left p-2">Download</button><button onclick="printBudgetPDF('+i+')" class="block w-full text-left p-2">Print</button><button onclick="emailBudget('+i+')" class="block w-full text-left p-2">Email</button></span></span></div>')})}),document.readyState==="loading"?document.addEventListener("DOMContentLoaded",deptFill):deptFill()})();
 
 try{(function(){"use strict";
-/* Theme fix: sidebars follow the organisation theme colour (--acx-primary / --acx-sidebar-text). */
+/* Theme fix: sidebars follow the selected app theme (Light/Blue/Green/Rose/Purple/Solarized/Dark/AMOLED).
+   If the organisation saved its own primary colour (Org Profile > Branding) that colour wins. */
 if(window.__acxSidebarTheme)return;window.__acxSidebarTheme=!0;
+var SIDE={light:"#12241c",dark:"#0b1220",amoled:"#000000",blue:"#1e3a8a",green:"#065f46",rose:"#9f1239",purple:"#5b21b6","solar-light":"#073642","solar-dark":"#00212b"};
 var CSS=
-"#sidebar,#rightSidebar{background-color:var(--acx-primary,#000)!important;color:var(--acx-sidebar-text,#fff)!important}"+
+"#sidebar,#rightSidebar{background-color:var(--acx-side-eff,#12241c)!important;color:var(--acx-sidebar-text,#fff)!important}"+
 "#sidebar a,#sidebar button,#sidebar li,#sidebar summary,#sidebar label,#sidebar p,#sidebar span,#sidebar h1,#sidebar h2,#sidebar h3,#sidebarOrgName,#rightSidebar a,#rightSidebar button,#rightSidebar span{color:var(--acx-sidebar-text,#fff)!important}"+
 "#sidebar a:hover,#sidebar button:hover,#sidebar li:hover,#rightSidebar a:hover,#rightSidebar button:hover{background-color:rgba(255,255,255,.16)!important;color:var(--acx-sidebar-text,#fff)!important}"+
-".reports-sidebar{background:var(--acx-primary,#fff)!important;color:var(--acx-sidebar-text,#0f172a)!important;border-right-color:rgba(255,255,255,.18)!important}"+
+".reports-sidebar{background:var(--acx-side-eff,#fff)!important;color:var(--acx-sidebar-text,#0f172a)!important;border-right-color:rgba(255,255,255,.18)!important}"+
 ".reports-sidebar li,.reports-sidebar-list li{color:var(--acx-sidebar-text,#0f172a)!important}"+
 ".reports-sidebar li:hover{background:rgba(255,255,255,.14)!important}"+
 ".reports-sidebar li.active{background:var(--acx-accent,#facc15)!important;color:var(--acx-on-accent,#111827)!important}"+
 ".reports-sidebar-list .rep-cat-header{background:rgba(255,255,255,.1)!important;color:var(--acx-sidebar-text,#0f172a)!important;border-bottom-color:rgba(255,255,255,.18)!important}"+
 ".reports-sidebar-list .rep-cat-header:hover{background:rgba(255,255,255,.2)!important}"+
 ".reports-sidebar-list .rep-cat-caret,.reports-sidebar-list .rep-cat-count{color:var(--acx-sidebar-text,#64748b)!important;opacity:.8}";
+function themeKey(){var r=document.documentElement,k=r.getAttribute("data-theme")||"light";if(SIDE[k])return k;return r.classList.contains("dark")?"dark":"light"}
+function brandPrimary(){try{var g=document.getElementById("acxBrandGlobal");if(!g)return"";var m=/--acx-primary:\s*([^;}]+)/.exec(g.textContent||"");return m?m[1].trim():""}catch(e){return""}}
 function inject(){var s=document.getElementById("acxSidebarThemeFix");if(!s){s=document.createElement("style");s.id="acxSidebarThemeFix"}
 if(s.textContent!==CSS)s.textContent=CSS;
-/* keep this style last so it wins over earlier equal-specificity rules */
 if(document.head&&document.head.lastElementChild!==s)document.head.appendChild(s)}
-function syncInline(){try{var p=getComputedStyle(document.documentElement).getPropertyValue("--acx-primary").trim();if(!p)return;
-["sidebar","rightSidebar"].forEach(function(id){var e=document.getElementById(id);if(e&&e.style.backgroundColor&&e.style.getPropertyValue("background-color")!==p)e.style.setProperty("background-color",p,"important")})}catch(e){}}
-function run(){inject();syncInline()}
-var t;function later(){clearTimeout(t);t=setTimeout(run,60)}
+function sync(){try{var col=brandPrimary()||SIDE[themeKey()]||SIDE.light,r=document.documentElement;
+if(r.style.getPropertyValue("--acx-side-eff")!==col)r.style.setProperty("--acx-side-eff",col);
+["sidebar","rightSidebar"].forEach(function(id){var e=document.getElementById(id);if(e&&e.style.getPropertyValue("background-color")!==col)e.style.setProperty("background-color",col,"important")})}catch(e){}}
+function run(){inject();sync()}
+var t;function later(){clearTimeout(t);t=setTimeout(run,40)}
 function start(){run();setTimeout(run,800);setTimeout(run,3000);
 try{new MutationObserver(later).observe(document.head,{childList:!0,subtree:!0,characterData:!0})}catch(e){}
-window.addEventListener("storage",later)}
+try{new MutationObserver(later).observe(document.documentElement,{attributes:!0,attributeFilter:["data-theme","class","data-theme-choice"]})}catch(e){}
+window.addEventListener("storage",later);document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest(".theme-card"))setTimeout(run,80)},!0)}
 document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
 })()}catch(e){console.error("[acacia sidebar theme fix]",e)}
 
@@ -122,3 +127,79 @@ window.acxDashTab=function(name){
 function init(){var v="overview";try{v=sessionStorage.getItem("acx_dashTab")||"overview"}catch(e){}window.acxDashTab(v)}
 document.readyState==="loading"?document.addEventListener("DOMContentLoaded",init):init();
 })()}catch(e){console.error("[acacia dashboard tabs]",e)}
+
+try{(function(){"use strict";
+/* Bulk Costing: Profit Margin, Advanced Pricing (markup / target margin / discount) and the cost + selling price summary,
+   same formulas as the single Costing page, applied to each product line's landed cost per unit. */
+if(window.__acxBulkPricing)return;window.__acxBulkPricing=!0;
+function $(i){return document.getElementById(i)}
+function dp(){try{return window.__getDecimalPlaces?window.__getDecimalPlaces():2}catch(e){return 2}}
+function num(v){return parseFloat(v)||0}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function price(r){var pm=num(($("bulkProfitMargin")||{}).value),mk=num(($("bulkMarkup")||{}).value),tg=num(($("bulkTargetMargin")||{}).value),ds=num(($("bulkDiscount")||{}).value);
+var d=r*(1+pm/100),u=mk>0?r*(1+mk/100):(tg>0&&tg<100?r/(1-tg/100):d),p=u*(1-ds/100);
+return{std:d,adv:u,after:p,eff:p>0?(p-r)/p*100:0}}
+function lines(){return[].slice.call(document.querySelectorAll("#bulkProductBody tr")).map(function(tr){
+var sel=tr.querySelector(".productSelect"),q=num((tr.querySelector(".qty")||{}).value);
+return{tr:tr,name:(sel&&sel.value)||"",qty:q,unit:num((tr.querySelector(".avg")||{}).innerText),landed:num((tr.querySelector(".landedTotal")||{}).innerText),
+buy:q*num((tr.querySelector(".price")||{}).value),cur:num((tr.querySelector(".sellingPrice")||{}).value)}}).filter(function(l){return l.name||l.qty>0})}
+function fmt(n,D){return(isFinite(n)?n:0).toLocaleString("en-US",{minimumFractionDigits:D,maximumFractionDigits:D})}
+/* Market figures are kept per product, so a consignment with many products can have its own market price for each one. */
+var MK={};
+function mkKey(){return($("bulkMarketProduct")||{}).value||""}
+function saveMk(){var k=mkKey();if(!k)return;MK[k]={m:($("bulkMarketAverage")||{}).value||"",c:($("bulkCompetitorPrice")||{}).value||"",a:($("bulkAdjustedPrice")||{}).value||""}}
+function loadMk(){var k=mkKey(),v=MK[k]||{};[["bulkMarketAverage","m"],["bulkCompetitorPrice","c"],["bulkAdjustedPrice","a"]].forEach(function(p){var e=$(p[0]);if(e)e.value=v[p[1]]||""})}
+function adjOf(name){var v=MK[name];return v?num(v.a):0}
+function finalPrice(l){var a=adjOf(l.name);return a>0?a:price(l.unit).after}
+function mg(p,c){return p>0?(p-c)/p*100:0}
+function cls(v){return v>=0?"text-green-700":"text-red-600"}
+function fillMarketSelect(L){var sel=$("bulkMarketProduct");if(!sel)return;var names=[],seen={};L.forEach(function(l){if(l.name&&!seen[l.name]){seen[l.name]=1;names.push(l.name)}});
+var key=names.join("\u0001");if(sel.dataset.acxKey===key)return;var cur=sel.value;sel.dataset.acxKey=key;
+sel.innerHTML="<option value=\"\">All products (overview)</option>"+names.map(function(n){return"<option value=\""+esc(n)+"\">"+esc(n)+"</option>"}).join("");
+sel.value=names.indexOf(cur)>=0?cur:"";if(sel.value!==cur)loadMk()}
+function refresh(){var box=$("bulkPricingSummary");if(!box)return;var D=dp(),cur=(($("bulkCurrency")||{}).value)||"KES",rate=num(($("exchangeRate")||{}).value)||1,
+all=lines(),L=all.filter(function(l){return l.qty>0});
+var extra=0;[].slice.call(document.querySelectorAll("#bulkCostBody input[type=number]")).forEach(function(i){extra+=num(i.value)});
+var buying=0,qty=0,rev=0,revBefore=0,landed=0;
+var data=L.map(function(l){var b=cur!=="KES"?l.buy*rate:l.buy,lt=l.landed>0?l.landed:b,u=l.qty>0?lt/l.qty:0,q=price(u),adj=adjOf(l.name),p=adj>0?adj:q.after;
+buying+=b;qty+=l.qty;landed+=lt;rev+=p*l.qty;revBefore+=(adj>0?adj:q.adv)*l.qty;
+return{name:l.name||"(no product)",qty:l.qty,buy:b,add:lt-b,landed:lt,unit:u,price:p,adj:adj>0,rev:p*l.qty,profit:p*l.qty-lt,margin:mg(p,u)}});
+var fin=buying+extra,avg=qty>0?(landed>0?landed:fin)/qty:0,profit=rev-(landed>0?landed:fin),margin=rev>0?profit/rev*100:0;
+$("bulkBpDisplay").innerText=fmt(buying,D);$("bulkExtraDisplay").innerText=fmt(extra,D);$("bulkFinalCostDisplay").innerText=fmt(fin,D);
+$("bulkAvgUnitDisplay").innerText=fmt(avg,D);$("bulkSellingDisplay").innerText=fmt(rev,D);
+var pe=$("bulkProfitDisplay");if(pe){pe.innerText=fmt(profit,D);pe.parentNode.className=cls(profit)}var me=$("bulkMarginDisplay");if(me)me.innerText=margin.toFixed(1);
+var th="py-1 pr-3 text-right",tdc="py-0.5 pr-3 text-right";
+var rows=data.map(function(r){return"<tr class=\"border-t\"><td class=\"py-0.5 pr-3\">"+esc(r.name)+"</td><td class=\""+tdc+"\">"+fmt(r.qty,0)+"</td><td class=\""+tdc+"\">"+fmt(r.buy,D)+"</td><td class=\""+tdc+"\">"+fmt(r.add,D)+"</td><td class=\""+tdc+"\">"+fmt(r.landed,D)+"</td><td class=\""+tdc+"\">"+fmt(r.unit,D)+"</td><td class=\""+tdc+"\">"+fmt(r.price,D)+(r.adj?" <span title=\"Your adjusted price\">✎</span>":"")+"</td><td class=\""+tdc+"\">"+fmt(r.rev,D)+"</td><td class=\""+tdc+" "+cls(r.profit)+"\">"+fmt(r.profit,D)+"</td><td class=\"py-0.5 text-right "+cls(r.margin)+"\">"+r.margin.toFixed(1)+"%</td></tr>"}).join("");
+var table=data.length?"<div class=\"overflow-x-auto\"><table class=\"w-full text-sm\"><thead><tr class=\"text-left\"><th class=\"py-1 pr-3\">Product</th><th class=\""+th+"\">Qty</th><th class=\""+th+"\">Buying (KES)</th><th class=\""+th+"\">Add'l costs</th><th class=\""+th+"\">Final cost</th><th class=\""+th+"\">Cost/Unit</th><th class=\""+th+"\">Selling/Unit</th><th class=\""+th+"\">Selling total</th><th class=\""+th+"\">Profit</th><th class=\"py-1 text-right\">Margin</th></tr></thead><tbody>"+rows+"</tbody><tfoot><tr class=\"border-t-2 font-bold\"><td class=\"py-1 pr-3\">TOTAL</td><td class=\""+tdc+"\">"+fmt(qty,0)+"</td><td class=\""+tdc+"\">"+fmt(buying,D)+"</td><td class=\""+tdc+"\">"+fmt(extra,D)+"</td><td class=\""+tdc+"\">"+fmt(fin,D)+"</td><td class=\""+tdc+"\">"+fmt(avg,D)+"</td><td class=\""+tdc+"\">avg "+fmt(qty>0?rev/qty:0,D)+"</td><td class=\""+tdc+"\">"+fmt(rev,D)+"</td><td class=\""+tdc+" "+cls(profit)+"\">"+fmt(profit,D)+"</td><td class=\"py-1 text-right "+cls(margin)+"\">"+margin.toFixed(1)+"%</td></tr></tfoot></table></div><p class=\"text-xs text-gray-500 mt-1\">Additional costs are shared across the lines using the allocation method chosen above. ✎ = price taken from “Your Adjusted Price”.</p>":"<p class=\"text-gray-500\">Add products with a quantity and a buying price to see the cost and selling price of each line and the consignment total.</p>";
+$("bulkAdvancedResult").innerHTML="<p class=\"font-semibold mb-1\">Per-product pricing &amp; totals</p>"+table+
+(data.length?"<p class=\"mt-2\"><strong>Selling total before discount:</strong> KES "+fmt(revBefore,D)+" &nbsp; <strong>Discount given:</strong> KES "+fmt(Math.max(revBefore-rev,0),D)+" &nbsp; <strong>Selling total after discount:</strong> KES "+fmt(rev,D)+"</p>":"");
+["bulkCurrencyLabelMkt","bulkCurrencyLabelComp","bulkCurrencyLabelAdj"].forEach(function(i){var e=$(i);if(e)e.innerText="KES"});
+fillMarketSelect(all);marketRefresh(all,D)}
+function marketRefresh(all,D){var out=$("bulkMarketPricingResult");if(!out)return;var k=mkKey(),ids=["bulkMarketAverage","bulkCompetitorPrice","bulkAdjustedPrice"];
+ids.forEach(function(i){var e=$(i);if(e)e.disabled=!k});
+var hint=$("bulkMarketHint");if(hint)hint.innerText=k?"Entering market prices for: "+k:"Choose a product above to enter its market prices. Figures are kept for every product you fill in.";
+var seen={},rows=[];all.forEach(function(l){if(!l.name||seen[l.name])return;seen[l.name]=1;var v=MK[l.name];if(!v||!(num(v.m)||num(v.c)||num(v.a)))return;if(k&&l.name!==k)return;
+function cell(p){p=num(p);return p>0?"<td class=\"py-0.5 pr-3 text-right\">"+fmt(p,D)+" <span class=\""+cls(mg(p,l.unit))+" font-semibold\">("+mg(p,l.unit).toFixed(1)+"%)</span></td>":"<td class=\"py-0.5 pr-3 text-right text-gray-400\">—</td>"}
+rows.push("<tr class=\"border-t\"><td class=\"py-0.5 pr-3\">"+esc(l.name)+"</td><td class=\"py-0.5 pr-3 text-right\">"+fmt(l.unit,D)+"</td>"+cell(v.m)+cell(v.c)+cell(v.a)+"</tr>")});
+if(!rows.length){out.innerHTML=k?"Enter the market, competitor or your adjusted price for this product to see the margin it gives.":"No market prices entered yet. Pick a product, type its market figures, then pick the next one.";return}
+out.innerHTML="<div class=\"overflow-x-auto\"><table class=\"w-full text-sm\"><thead><tr class=\"text-left\"><th class=\"pr-3\">Product</th><th class=\"pr-3 text-right\">Landed cost/unit (KES)</th><th class=\"pr-3 text-right\">Market average (margin)</th><th class=\"pr-3 text-right\">Competitor (margin)</th><th class=\"pr-3 text-right\">Your adjusted (margin)</th></tr></thead><tbody>"+rows.join("")+"</tbody></table></div><p class=\"text-xs text-gray-500 mt-1\">Your adjusted price replaces the suggested price for that product in the totals above and in “Apply suggested prices”.</p>"}
+var tmr;function later(){clearTimeout(tmr);tmr=setTimeout(refresh,0)}
+function apply(){var D=dp(),n=0;lines().forEach(function(l){var inp=l.tr.querySelector(".sellingPrice");if(inp&&l.qty>0&&l.unit>0){inp.value=finalPrice(l).toFixed(D);n++}});
+if(typeof window.updateBulkTotals==="function")window.updateBulkTotals();refresh();
+if(!n)alert("Add products with a quantity and a buying price first.")}
+function bind(){var tab=$("bulkCostingTab");if(!tab||tab.dataset.acxBp)return;tab.dataset.acxBp="1";
+tab.addEventListener("input",function(e){var i=e.target&&e.target.id;if(i==="bulkMarketAverage"||i==="bulkCompetitorPrice"||i==="bulkAdjustedPrice")saveMk()},!0);tab.addEventListener("change",function(e){if(e.target&&e.target.id==="bulkMarketProduct")loadMk()},!0);tab.addEventListener("input",later,!0);tab.addEventListener("change",later,!0);tab.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#addProductRow,.removeRow,#updateExchange"))setTimeout(refresh,80)},!0);
+var b=$("bulkApplySuggested");b&&b.addEventListener("click",apply);
+if(typeof MutationObserver!=="undefined"){var t=$("bulkTotalCostKES");t&&new MutationObserver(later).observe(t,{childList:!0,characterData:!0,subtree:!0})}
+refresh()}
+function wrap(name,after){var o=window[name];if(typeof o!=="function"||o.__acxBP)return;var w=function(){var r=o.apply(this,arguments);try{after.call(this,r,arguments)}catch(e){console.error("[bulk pricing]",e)}return r};w.__acxBP=!0;window[name]=w}
+function readPricing(){return{profitMargin:($("bulkProfitMargin")||{}).value,markup:($("bulkMarkup")||{}).value,targetMargin:($("bulkTargetMargin")||{}).value,discount:($("bulkDiscount")||{}).value,market:JSON.parse(JSON.stringify(MK))}}
+function setPricing(p){p=p||{};var m={bulkProfitMargin:p.profitMargin==null||p.profitMargin===""?"20":p.profitMargin,bulkMarkup:p.markup||"",bulkTargetMargin:p.targetMargin||"",bulkDiscount:p.discount||""};
+Object.keys(m).forEach(function(k){var e=$(k);if(e)e.value=m[k]});MK=p.market&&typeof p.market==="object"?JSON.parse(JSON.stringify(p.market)):{};var ms=$("bulkMarketProduct");if(ms){ms.value="";ms.dataset.acxKey=""}loadMk()}
+function hook(){wrap("updateBulkTotals",function(){later()});
+wrap("collectBulkConsignment",function(r){if(r&&typeof r==="object")r.pricing=readPricing()});
+wrap("editBulkConsignment",function(r,args){var d;try{d=typeof getBulkData==="function"?getBulkData()[args[0]]:null}catch(e){d=null}setPricing(d&&d.pricing);refresh()});
+wrap("resetBulkForm",function(){setPricing(null);refresh()})}
+function start(){bind();hook();setTimeout(function(){bind();hook()},1500);setTimeout(function(){bind();hook();refresh()},4000)}
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
+})()}catch(e){console.error("[acacia bulk pricing]",e)}
