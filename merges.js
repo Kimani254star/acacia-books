@@ -544,7 +544,7 @@ Planned actions:
 
   /* ---------- stamping currency on documents that did not store it ---------- */
   var META = {
-    quotes: { party: "quoteCustomer", pf: ["customer"], cur: "quoteCurrency", rate: ["quoteRate", "quoteExchangeRate"], kind: "customers" },
+    quotes: { party: "quoteCustomer", pf: ["customer"], cur: "quoteCurrency", rate: ["quoteExchangeRate", "quoteRate"], kind: "customers" },
     orders: { party: "orderCustomer", pf: ["customerName", "customer"], cur: "orderCurrency", rate: ["orderExchangeRate"], kind: "customers" },
     creditNotes: { party: "creditCustomer", pf: ["customer"], cur: "creditNoteCurrency", rate: ["creditNoteRate"], kind: "customers" },
     supplierDebitNotes: { party: "debitSupplier", pf: ["supplier"], cur: "debitCurrency", rate: ["debitCurrencyRate"], kind: "suppliers" }
@@ -579,7 +579,7 @@ Planned actions:
   var FORMS = [
     { k: "invoice", card: "invoiceSummaryCard", cur: "invoiceCurrency", rate: ["invoiceExchangeRate"], skip: 1 },
     { k: "bill", card: "billSummaryCard", cur: "billCurrency", rate: ["billCurrencyRate"], skip: 1 },
-    { k: "quote", card: "quoteSummaryCard", party: "quoteCustomer", pk: "customers", prod: "quoteProductSelect", ds: 1, price: "quoteItemPrice", cur: "quoteCurrency", rate: ["quoteRate", "quoteExchangeRate"] },
+    { k: "quote", card: "quoteSummaryCard", party: "quoteCustomer", pk: "customers", prod: "quoteProductSelect", ds: 1, price: "quoteItemPrice", cur: "quoteCurrency", rate: ["quoteExchangeRate", "quoteRate"] },
     { k: "order", card: "orderSummaryCard", party: "orderCustomer", pk: "customers", prod: "orderProductSelect", ds: 1, price: "orderItemPrice", cur: "orderCurrency", rate: ["orderExchangeRate"] },
     { k: "credit", card: "creditSummaryCard", party: "creditCustomer", pk: "customers", prod: "creditItemSelect", ds: 1, price: "creditItemPrice", cur: "creditNoteCurrency", rate: ["creditNoteRate"] },
     { k: "bulkInvoice", card: "bulkInvoiceSummaryCard", prod: "bulkInvoiceProductSelect", ds: 1, price: "bulkInvoiceItemPrice", cur: "bulkInvoiceCurrency", rate: ["bulkInvoiceCurrencyRate"] },
@@ -619,8 +619,9 @@ Planned actions:
     });
     p.addEventListener("input", function (e) { if (e.isTrusted) delete p.dataset.acxAuto; });
     var ce = f.cur && $(f.cur);
-    if (ce) ce.addEventListener("change", function () { fillRate(f); convertPrice(f); });
+    if (ce) ce.addEventListener("change", function () { fillRate(f); convertPrice(f); if (f.k === "quote" && typeof window.renderQuoteItems === "function") setTimeout(function () { try { window.renderQuoteItems(); } catch (e) { } }, 0); });
     var re = firstEl(f.rate); if (re) re.addEventListener("input", function () { convertPrice(f); });
+    if (f.k === "quote") { var qr = $("quoteExchangeRate"); if (qr && qr !== re) qr.addEventListener("input", function () { convertPrice(f); }); }
     var pe = f.party && $(f.party);
     if (pe) pe.addEventListener("change", function () {
       var c = partyCur(f.pk, pe.value);
@@ -666,7 +667,7 @@ Planned actions:
   function boot() {
     FORMS.forEach(wire); updateCards();
     watch("quoteTable", quotesList); watch("orderTable", ordersList); watch("creditNoteTable", creditList); watch("supplierDebitNotesTable", debitList);
-    wrapEdit("editQuote", 0, function (i) { return (window.__acxQuotesView || JR("quotes", []))[i]; }, "quoteCurrency", ["quoteRate", "quoteExchangeRate"]);
+    wrapEdit("editQuote", 0, function (i) { return (window.__acxQuotesView || JR("quotes", []))[i]; }, "quoteCurrency", ["quoteExchangeRate", "quoteRate"]);
     wrapEdit("editOrder", 0, function (i) { return (window.__acxOrdersView || JR("orders", []))[i]; }, "orderCurrency", ["orderExchangeRate"]);
     wrapEdit("editCreditNote", 1, function (id) { return JR("creditNotes", []).filter(function (n) { return String(n.id) === String(id); })[0]; }, "creditNoteCurrency", ["creditNoteRate"]);
     wrapEdit("editDebitNote", 1, function (i) { return JR("supplierDebitNotes", [])[i]; }, "debitCurrency", ["debitCurrencyRate"], true);
