@@ -547,7 +547,7 @@ Planned actions:
     quotes: { party: "quoteCustomer", pf: ["customer"], cur: "quoteCurrency", rate: ["quoteRate", "quoteExchangeRate"], kind: "customers" },
     orders: { party: "orderCustomer", pf: ["customerName", "customer"], cur: "orderCurrency", rate: ["orderExchangeRate"], kind: "customers" },
     creditNotes: { party: "creditCustomer", pf: ["customer"], cur: "creditNoteCurrency", rate: ["creditNoteRate"], kind: "customers" },
-    supplierDebitNotes: { party: "debitSupplier", pf: ["supplier"], cur: null, rate: null, kind: "suppliers" }
+    supplierDebitNotes: { party: "debitSupplier", pf: ["supplier"], cur: "debitCurrency", rate: ["debitCurrencyRate"], kind: "suppliers" }
   };
   function firstEl(ids) { for (var i = 0; ids && i < ids.length; i++) { var e = $(ids[i]); if (e) return e; } return null; }
   function stamp(k, n) {
@@ -587,7 +587,7 @@ Planned actions:
     { k: "po", card: "poSummaryCard", party: "poSupplier", pk: "suppliers", prod: "poProductSelect", ds: 1, price: "poItemPrice", cur: "purchaseOrderCurrency", rate: ["purchaseOrderCurrencyRate"] },
     { k: "bulkBill", card: "bulkBillSummaryCard", prod: "bulkBillItemDesc", price: "bulkBillItemPrice", cur: "bulkBillCurrency", rate: ["bulkBillCurrencyRate"] },
     { k: "rb", party: "rbSupplier", pk: "suppliers", prod: "rbProduct", price: "rbItemPrice", cur: "rbCurrency", rate: ["rbRate"] },
-    { k: "debit", card: "debitSummaryCard", party: "debitSupplier", pk: "suppliers", prod: "debitItemSelect", price: "debitItemPrice", partyOnly: 1 }
+    { k: "debit", card: "debitSummaryCard", party: "debitSupplier", pk: "suppliers", prod: "debitItemSelect", price: "debitItemPrice", cur: "debitCurrency", rate: ["debitCurrencyRate"] }
   ];
   function curOf(f) {
     var ce = f.cur && $(f.cur), c = ce && ce.value ? up(ce.value) : "";
@@ -655,11 +655,11 @@ Planned actions:
   function creditList(tb) { var raw = JR("creditNotes", []); tb.querySelectorAll("tr").forEach(function (tr) { var c = tr.querySelector(".creditCheck"); if (!c) return; var d = raw.filter(function (n) { return String(n.id) === String(c.dataset.id); })[0]; if (!d || !d.fxStamped) return; var s = 0, v = 0; (d.items || []).forEach(function (i) { s += num(i.subtotal); v += num(i.vatAmount); }); setCell(tr.cells[5], s, d.currency, d.exchangeRate); setCell(tr.cells[6], v, d.currency, d.exchangeRate); setCell(tr.cells[7], s + v, d.currency, d.exchangeRate); }); }
   function debitList(tb) { var raw = JR("supplierDebitNotes", []); tb.querySelectorAll("tr").forEach(function (tr) { if (tr.cells.length < 7) return; var date = tr.cells[0].textContent.trim(), sup = tr.cells[1].textContent.trim(), nm = tr.cells[2].textContent.trim(), q = tr.cells[3].textContent.trim(); var hit = null; raw.forEach(function (n) { if (hit || !n.fxStamped || n.date !== date || n.supplier !== sup) return; (n.items || []).forEach(function (i) { if (!hit && i.name === nm && String(i.qty) === q) hit = { n: n, i: i }; }); }); if (!hit) return; var s = num(hit.i.subtotal), v = num(hit.i.vat), c = hit.n.currency, r = hit.n.exchangeRate; setCell(tr.cells[4], s, c, r); setCell(tr.cells[5], v, c, r); setCell(tr.cells[6], s + v, c, r); }); }
   /* ---------- editing keeps the saved currency ---------- */
-  function wrapEdit(fn, rawOnly, getDoc, curId, rateIds) {
+  function wrapEdit(fn, rawOnly, getDoc, curId, rateIds, baseIfPlain) {
     var o = window[fn]; if (typeof o !== "function" || o.__pc) return;
     window[fn] = function (a) {
       RAW++; var r; try { r = o.apply(this, arguments); } finally { RAW--; }
-      try { var d = getDoc(a); if (d && d.fxStamped) { var ce = curId && $(curId); if (ce) { ce.value = d.currency; fire(ce, "change"); } var re = firstEl(rateIds); if (re) { re.value = String(d.exchangeRate); re.dataset.acxFor = d.currency; fire(re, "input"); } } } catch (e) { }
+      try { var d = getDoc(a); if (d && !d.fxStamped && baseIfPlain && curId) { var c0 = $(curId); if (c0) { c0.value = base(); fire(c0, "change"); } var r0 = firstEl(rateIds); if (r0) { r0.value = "1"; fire(r0, "input"); } } if (d && d.fxStamped) { var ce = curId && $(curId); if (ce) { ce.value = d.currency; fire(ce, "change"); } var re = firstEl(rateIds); if (re) { re.value = String(d.exchangeRate); re.dataset.acxFor = d.currency; fire(re, "input"); } } } catch (e) { }
       return r;
     }; window[fn].__pc = 1;
   }
@@ -669,7 +669,7 @@ Planned actions:
     wrapEdit("editQuote", 0, function (i) { return (window.__acxQuotesView || JR("quotes", []))[i]; }, "quoteCurrency", ["quoteRate", "quoteExchangeRate"]);
     wrapEdit("editOrder", 0, function (i) { return (window.__acxOrdersView || JR("orders", []))[i]; }, "orderCurrency", ["orderExchangeRate"]);
     wrapEdit("editCreditNote", 1, function (id) { return JR("creditNotes", []).filter(function (n) { return String(n.id) === String(id); })[0]; }, "creditNoteCurrency", ["creditNoteRate"]);
-    wrapEdit("editDebitNote", 1, function (i) { return JR("supplierDebitNotes", [])[i]; }, null, null);
+    wrapEdit("editDebitNote", 1, function (i) { return JR("supplierDebitNotes", [])[i]; }, "debitCurrency", ["debitCurrencyRate"], true);
   }
   window.addEventListener("acx-currency-rates-updated", function () { FORMS.forEach(function (f) { try { fillRate(f); convertPrice(f); } catch (e) { } }); });
   var go = function () { boot(); setInterval(function () { try { boot(); } catch (e) { console.warn("[party-currency]", e); } }, 900); };
