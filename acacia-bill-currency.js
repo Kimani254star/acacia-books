@@ -121,7 +121,214 @@
     window.previewBill = w;
   }
 
-  function boot() { wireForm(); wireList(); wrapPreview(); }
+  /* ====================================================================================================
+     Recurring Invoices + Recurring Bills: multi-currency that works like the Invoice form.
+     - Currency list = the full list the Invoice form offers (a customer / supplier in e.g. JPY now gets picked up).
+     - Exchange-rate box only for a non-base currency, labelled "1 USD = ? KES", filled from Configuration > Currencies
+       whenever the currency changes (it no longer sits at a bare "1", which made every generated invoice / bill 1:1).
+     - Saving a foreign-currency template without a usable rate is blocked instead of silently saving 1.
+     - Lists: amount in the template's currency, base equivalent on hover. Preview: lines, subtotal, VAT and total in the
+       template's currency with the base equivalent underneath.
+     Stored data is unchanged (currency + exchangeRate / currencyRate were already saved, generators already use them). */
+  var RFORMS = [
+    { k: "ri", cur: "recurringInvoiceCurrency", rate: "recurringInvoiceRate" },
+    { k: "rb", cur: "rbCurrency", rate: "rbRate" }
+  ];
+  function cfgRate(cur) {
+    cur = up(cur); var b = base();
+    if (!cur || cur === b) return 1;
+    try {
+      var er = JSON.parse(localStorage.getItem("exchangeRates") || "{}") || {};
+      var a = Number(er[cur]), c = Number(er[b]) || 1;
+      if (a > 0) return Math.round(a / c * 1e6) / 1e6;
+    } catch (e) { }
+    try {
+      if (typeof window.acxKesPer === "function") {
+        var k = Number(window.acxKesPer(cur)), kb = b === "KES" ? 1 : Number(window.acxKesPer(b));
+        if (k > 0 && kb > 0) return Math.round(k / kb * 1e6) / 1e6;
+      }
+    } catch (e) { }
+    return 0;
+  }
+  function fireEv(el, t) { try { el.dispatchEvent(new Event(t, { bubbles: true })); } catch (e) { } }
+  function lsList(k) { try { var l = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function ensureOptions(cs) {
+    var src = $("invoiceCurrency");
+    if (!src || src === cs || cs.__acxFull) return;
+    var cur = cs.value, have = {};
+    [].forEach.call(cs.options, function (o) { have[up(o.value)] = o; });
+    [].forEach.call(src.options, function (o) {
+      var c = up(o.value); if (!c) return;
+      if (have[c]) { if (have[c].textContent === c) have[c].textContent = o.textContent; return; }
+      var n = document.createElement("option"); n.value = o.value; n.textContent = o.textContent; cs.appendChild(n);
+    });
+    cs.__acxFull = 1;
+    if (cur) cs.value = cur;
+  }
+  function labelFor(f, r) {
+    var id = "acxFxLbl_" + f.k, l = $(id);
+    if (!l) {
+      l = document.createElement("span"); l.id = id;
+      l.style.cssText = "font-size:12px;font-weight:600;color:#1e3a8a;white-space:nowrap";
+      r.parentNode.insertBefore(l, r);
+    }
+    return l;
+  }
+  /* force = the currency was just changed by the user (or by a customer / supplier pick): take the Configuration rate */
+  function syncRecur(f, force) {
+    var cs = $(f.cur), r = $(f.rate);
+    if (!cs || !r) return;
+    ensureOptions(cs);
+    var cur = up(cs.value), b = base(), lab = labelFor(f, r);
+    if (!cur || cur === b) {
+      if (r.style.display !== "none") r.style.display = "none";
+      if (lab.style.display !== "none") lab.style.display = "none";
+      if (r.value !== "1") r.value = "1";
+      delete r.dataset.acxFor; delete r.dataset.acxUser;
+      return;
+    }
+    if (r.style.display === "none") r.style.display = "";
+    if (lab.style.display === "none") lab.style.display = "";
+    var key = cur + "|" + b;
+    if (lab.dataset.k !== key) {
+      lab.dataset.k = key;
+      lab.innerHTML = '1 <span class="acx-fx-from"></span> = ? <span class="acx-fx-to"></span>';
+      lab.querySelector(".acx-fx-from").textContent = cur;
+      lab.querySelector(".acx-fx-to").textContent = b;
+      r.placeholder = "Enter exchange rate";
+      r.title = "1 " + cur + " = ? " + b + " (filled from Configuration > Currencies; you can change it for this template)";
+    }
+    var v = num(r.value), stale = !(v > 0) || (v === 1 && !r.dataset.acxFor && r.dataset.acxUser !== "1");
+    if (force || stale) {
+      var nr = cfgRate(cur);
+      if (nr > 0) { if (num(r.value) !== nr) { r.value = String(nr); fireEv(r, "input"); } }
+      else if (force && r.value !== "") r.value = "";   /* no Configuration rate: never keep the previous currency's rate */
+      if (force) delete r.dataset.acxUser;
+    }
+    r.dataset.acxFor = cur;
+  }
+  function syncAllRecur(force) { RFORMS.forEach(function (f) { try { syncRecur(f, force); } catch (e) { console.warn("[recurring-currency] form", e); } }); }
+
+  /* user-driven changes: a changed currency takes the Configuration rate; a typed rate is the user's own */
+  document.addEventListener("change", function (e) {
+    var t = e.target; if (!t || !t.id) return;
+    RFORMS.forEach(function (f) { if (t.id === f.cur) { var r = $(f.rate); if (r) delete r.dataset.acxUser; syncRecur(f, true); } });
+  }, true);
+  document.addEventListener("input", function (e) {
+    var t = e.target; if (!t || !t.id || !e.isTrusted) return;
+    RFORMS.forEach(function (f) { if (t.id === f.rate) t.dataset.acxUser = "1"; });
+  }, true);
+
+  /* block saving a foreign template that has no usable rate */
+  function guardSave(fname, f) {
+    var orig = window[fname];
+    if (typeof orig !== "function" || orig.__acxRecurCur) return;
+    var w = function () {
+      try {
+        syncRecur(f, false);
+        var cs = $(f.cur), r = $(f.rate), cur = cs ? up(cs.value) : "";
+        if (cur && cur !== base() && !(r && num(r.value) > 0)) {
+          alert("Enter the exchange rate (1 " + cur + " = ? " + base() + "), or set " + cur + " in Configuration > Currencies.");
+          return;
+        }
+      } catch (e) { console.warn("[recurring-currency] save guard", e); }
+      return orig.apply(this, arguments);
+    };
+    w.__acxRecurCur = 1;
+    window[fname] = w;
+  }
+
+  /* ---- lists: base equivalent on hover (amounts already show in the template's own currency) ---- */
+  function watchBody(id, fn) {
+    var tb = $(id); if (!tb || tb.__acxRecurW) return; tb.__acxRecurW = 1;
+    var obs = new MutationObserver(run);
+    function run() { obs.disconnect(); try { fn(tb); } catch (e) { console.warn("[recurring-currency] list", e); } obs.observe(tb, { childList: true }); }
+    run();
+  }
+  function tipCell(td, amount, cur, r) {
+    if (!td) return;
+    var t = "≈ " + fm(amount * r, base());
+    if (td.title !== t) td.title = t;
+  }
+  function riList(tb) {
+    var list = lsList("recurringInvoices");
+    [].forEach.call(tb.querySelectorAll("tr"), function (tr) {
+      var cb = tr.querySelector(".recurringCheck"); if (!cb) return;
+      var d = list[Number(cb.getAttribute("data-index"))]; if (!d) return;
+      var cur = up(d.currency); if (!cur || cur === base()) return;
+      var r = num(d.exchangeRate) > 0 ? num(d.exchangeRate) : cfgRate(cur);
+      if (r > 0) tipCell(tr.cells[6], num(d.total), cur, r);
+    });
+  }
+  function rbList(tb) {
+    var list = lsList("recurringBills");
+    [].forEach.call(tb.querySelectorAll("tr"), function (tr) {
+      if (tr.cells.length < 8 || !tr.cells[1]) return;
+      var no = tr.cells[1].textContent.trim();
+      var d = list.filter(function (x) { return x && String(x.number) === no; })[0]; if (!d) return;
+      var cur = up(d.currency); if (!cur || cur === base()) return;
+      var r = num(d.currencyRate) > 0 ? num(d.currencyRate) : cfgRate(cur);
+      if (r > 0) tipCell(tr.cells[6], num(d.total), cur, r);
+    });
+  }
+
+  /* ---- previews ---- */
+  function eqLine(host, id, amount, cur, r) {
+    var eq = $(id);
+    if (!eq) { eq = document.createElement("div"); eq.id = id; eq.style.cssText = "font-size:12px;color:#1d4ed8;font-weight:600;margin-top:4px"; host.parentNode.insertBefore(eq, host.nextSibling); }
+    eq.textContent = "≈ " + fm(amount * r, base()) + "  ·  rate 1 " + cur + " = " + r + " " + base();
+  }
+  function patchRiPreview(id) {
+    var stale = $("acxRiPreviewEq"); if (stale) stale.remove();
+    var n = lsList("recurringInvoices").filter(function (x) { return x && String(x.id) === String(id); })[0]; if (!n) return;
+    var cur = up(n.currency), b = base(); if (!cur || cur === b) return;
+    var r = num(n.exchangeRate) > 0 ? num(n.exchangeRate) : cfgRate(cur); if (!(r > 0)) return;
+    var tb = $("previewRecurringInvoiceItems");
+    if (tb) [].forEach.call(tb.querySelectorAll("tr"), function (tr, i) {
+      var it = (n.items || [])[i]; if (!it || tr.cells.length < 6) return;
+      tr.cells[3].textContent = fm(num(it.price), cur);
+      tr.cells[4].textContent = fm(num(it.vat), cur);
+      tr.cells[5].textContent = fm(num(it.total), cur);
+    });
+    var set = function (eid, v) { var el = $(eid); if (el) el.textContent = fm(v, cur); };
+    set("previewRecurringInvoiceSubtotal", num(n.subtotal)); set("previewRecurringInvoiceVAT", num(n.vat));
+    set("previewRecurringInvoiceTotal", num(n.total));
+    set("previewRecurringInvoiceBalance", Math.max(num(n.total) - num(n.paid || n.amountPaid) / r, 0));
+    var tot = $("previewRecurringInvoiceTotal"); if (tot) eqLine(tot, "acxRiPreviewEq", num(n.total), cur, r);
+  }
+  function patchRbPreview(id) {
+    var stale = $("acxRbPreviewEq"); if (stale) stale.remove();
+    var d = lsList("recurringBills").filter(function (x) { return x && String(x.id) === String(id); })[0]; if (!d) return;
+    var cur = up(d.currency), b = base(); if (!cur || cur === b) return;
+    var r = num(d.currencyRate) > 0 ? num(d.currencyRate) : cfgRate(cur); if (!(r > 0)) return;
+    var area = $("rbPrintArea"); if (!area) return;
+    var eq = document.createElement("div"); eq.id = "acxRbPreviewEq";
+    eq.style.cssText = "font-size:12px;color:#1d4ed8;font-weight:600;margin-top:8px;text-align:right";
+    eq.textContent = "Total per bill ≈ " + fm(num(d.total) * r, b) + "  ·  rate 1 " + cur + " = " + r + " " + b;
+    area.appendChild(eq);
+  }
+  function wrapRecurPreview(name, patch) {
+    var orig = window[name];
+    if (typeof orig !== "function" || orig.__acxRecurCur) return;
+    var w = function (id) {
+      var res = orig.apply(this, arguments);
+      try { patch(id); } catch (e) { console.warn("[recurring-currency] preview", e); }
+      return res;
+    };
+    w.__acxRecurCur = 1;
+    window[name] = w;
+  }
+  function wireRecurring() {
+    syncAllRecur(false);
+    guardSave("saveRecurringInvoice", RFORMS[0]);
+    guardSave("rbSave", RFORMS[1]);
+    watchBody("recurringInvoiceTable", riList);
+    watchBody("rbTable", rbList);
+    wrapRecurPreview("previewRecurring", patchRiPreview);
+    wrapRecurPreview("rbPreview", patchRbPreview);
+  }
+
+  function boot() { wireForm(); wireList(); wrapPreview(); try { wireRecurring(); } catch (e) { console.warn("[recurring-currency]", e); } }
   /* The app blocks/throttles setTimeout & setInterval while it loads, so start from DOM events and a mutation observer instead of timers. */
   var queued = false;
   function schedule() {
