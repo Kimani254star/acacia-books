@@ -326,7 +326,19 @@
     };
   }
 
-  function boot() { syncRate(false); wrapEdit(); wrapSave(); wrapPreview(); wrapEmail(); wrapConvert(); wireList(); wireReport(); }
+  /* ---------- Order form line items: Unit Price / VAT / Total in the order's currency, like the Invoice form ---------- */
+  function patchOrderRows() {
+    var tb = $("orderItemTableBody"); if (!tb || typeof orderItems === "undefined" || !Array.isArray(orderItems)) return;
+    var cs = $("orderCurrency"), cur = up(cs && cs.value) || base();
+    tb.querySelectorAll("tr").forEach(function (tr, i) {
+      var it = orderItems[i]; if (!it || tr.cells.length < 6) return;
+      [[2, it.price], [4, it.vat], [5, it.total]].forEach(function (p) {
+        var t = fm(num(p[1]), cur); if (tr.cells[p[0]].textContent !== t) tr.cells[p[0]].textContent = t;
+      });
+    });
+  }
+
+  function boot() { syncRate(false); wrapEdit(); wrapSave(); wrapPreview(); wrapEmail(); wrapConvert(); wireList(); wireReport(); patchOrderRows(); }
   /* The app throttles timers while it loads, so start from DOM events and a mutation observer instead. */
   var queued = false;
   function schedule() {

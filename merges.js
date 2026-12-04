@@ -653,7 +653,20 @@ Planned actions:
   function quotesList(tb) { var view = window.__acxQuotesView || JR("quotes", []); tb.querySelectorAll("tr").forEach(function (tr) { var c = tr.querySelector(".quoteCheck"); if (!c) return; var d = view[Number(c.dataset.index)]; if (!d || !d.fxStamped) return; setCell(tr.cells[5], num(d.total), d.currency, d.exchangeRate); setCell(tr.cells[6], num(d.vat), d.currency, d.exchangeRate); }); }
   function ordersList(tb) { var view = window.__acxOrdersView || JR("orders", []); tb.querySelectorAll("tr").forEach(function (tr) { var c = tr.querySelector(".orderCheck"); if (!c) return; var d = view[Number(c.dataset.index)]; if (!d || !d.fxStamped) return; var t = num(d.total), p = num(d.paid); setCell(tr.cells[6], t, d.currency, d.exchangeRate); setCell(tr.cells[7], num(d.vat), d.currency, d.exchangeRate); setCell(tr.cells[8], p, d.currency, d.exchangeRate); setCell(tr.cells[9], Math.max(t - p, 0), d.currency, d.exchangeRate); }); }
   function creditList(tb) { var raw = JR("creditNotes", []); tb.querySelectorAll("tr").forEach(function (tr) { var c = tr.querySelector(".creditCheck"); if (!c) return; var d = raw.filter(function (n) { return String(n.id) === String(c.dataset.id); })[0]; if (!d || !d.fxStamped) return; var s = 0, v = 0; (d.items || []).forEach(function (i) { s += num(i.subtotal); v += num(i.vatAmount); }); setCell(tr.cells[5], s, d.currency, d.exchangeRate); setCell(tr.cells[6], v, d.currency, d.exchangeRate); setCell(tr.cells[7], s + v, d.currency, d.exchangeRate); }); }
-  function debitList(tb) { var raw = JR("supplierDebitNotes", []); tb.querySelectorAll("tr").forEach(function (tr) { if (tr.cells.length < 7) return; var date = tr.cells[0].textContent.trim(), sup = tr.cells[1].textContent.trim(), nm = tr.cells[2].textContent.trim(), q = tr.cells[3].textContent.trim(); var hit = null; raw.forEach(function (n) { if (hit || !n.fxStamped || n.date !== date || n.supplier !== sup) return; (n.items || []).forEach(function (i) { if (!hit && i.name === nm && String(i.qty) === q) hit = { n: n, i: i }; }); }); if (!hit) return; var s = num(hit.i.subtotal), v = num(hit.i.vat), c = hit.n.currency, r = hit.n.exchangeRate; setCell(tr.cells[4], s, c, r); setCell(tr.cells[5], v, c, r); setCell(tr.cells[6], s + v, c, r); }); }
+  function debitList(tb) {
+    var raw = JR("supplierDebitNotes", []);
+    tb.querySelectorAll("tr").forEach(function (tr) {
+      /* the list has a leading select-checkbox column, so find the date column instead of assuming it is first */
+      var o = tr.querySelector('input[type="checkbox"]') && tr.cells[0] && tr.cells[0].querySelector('input[type="checkbox"]') ? 1 : 0;
+      if (tr.cells.length < 7 + o) return;
+      var date = tr.cells[o].textContent.trim(), sup = tr.cells[o + 1].textContent.trim(), nm = tr.cells[o + 2].textContent.trim(), q = tr.cells[o + 3].textContent.trim();
+      var hit = null;
+      raw.forEach(function (n) { if (hit || !n.fxStamped || n.date !== date || n.supplier !== sup) return; (n.items || []).forEach(function (i) { if (!hit && i.name === nm && String(i.qty) === q) hit = { n: n, i: i }; }); });
+      if (!hit) return;
+      var s = num(hit.i.subtotal), v = num(hit.i.vat), c = hit.n.currency, r = hit.n.exchangeRate;
+      setCell(tr.cells[o + 4], s, c, r); setCell(tr.cells[o + 5], v, c, r); setCell(tr.cells[o + 6], s + v, c, r);
+    });
+  }
   /* ---------- item rows inside the forms: show the document currency instead of the base currency ---------- */
   var ITEMTB = { invoice: "invoiceItemTableBody", bill: "billItemsTableBody", quote: "quoteItemsTableBody", order: "orderItemTableBody", credit: "creditItemsTableBody",
     bulkInvoice: "bulkInvoiceItemTableBody", recurringInvoice: "recurringInvoiceItemTableBody", po: "poItemsTableBody", bulkBill: "bulkBillItemsTableBody", rb: "rbItemTableBody", debit: "debitItemsTableBody" };

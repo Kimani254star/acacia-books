@@ -188,7 +188,40 @@
     if (t && t.id === "purchaseOrderCurrencyRate" && e.isTrusted) t.dataset.acxFor = up(($("purchaseOrderCurrency") || {}).value);
   }, true);
 
-  function boot() { ensureOptions(); syncRate(false); wrapFns(); }
+  /* ---------- PO list: Total in the PO's own currency (it showed the base-currency equivalent), base equivalent on hover ---------- */
+  function allPOs() {
+    try { if (typeof window.getPOList === "function") { var l = window.getPOList(); if (Array.isArray(l)) return l; } } catch (e) { }
+    var l2 = readJSON("purchaseOrders", []); return Array.isArray(l2) ? l2 : [];
+  }
+  function patchPOList() {
+    var tb = $("supplierPOsTable"), body = tb && tb.querySelector("tbody"); if (!body) return;
+    var list = allPOs(), b = base();
+    body.querySelectorAll("tr").forEach(function (tr) {
+      if (tr.cells.length < 7 || !tr.querySelector(".po-checkbox")) return;
+      var no = tr.cells[1].textContent.trim(), po = null;
+      for (var i = 0; i < list.length; i++) { if (list[i] && String(list[i].poNumber || "") === no) { po = list[i]; break; } }
+      if (!po) return;
+      var cur = up(po.currency) || b; if (cur === b) return;
+      var r = num(po.exchangeRate) > 0 ? num(po.exchangeRate) : cfgRate(cur), sum = 0;
+      (Array.isArray(po.items) ? po.items : []).forEach(function (it) { sum += num(it.subtotal) + num(it.vat); });
+      var td = tr.cells[5], t = fm(sum, cur);
+      if (td.textContent.trim() !== t) td.textContent = t;
+      td.title = r > 0 ? "\u2248 " + fm(sum * r, b) : "";
+    });
+  }
+  /* ---------- PO form line items: Price / VAT / Subtotal in the PO's currency, like the Invoice form ---------- */
+  function patchPORows() {
+    var tb = $("poItemsTableBody"); if (!tb || typeof poItems === "undefined" || !Array.isArray(poItems)) return;
+    var cs = $("purchaseOrderCurrency"), cur = up(cs && cs.value) || base();
+    tb.querySelectorAll("tr").forEach(function (tr, i) {
+      var it = poItems[i]; if (!it || tr.cells.length < 5) return;
+      [[2, it.price], [3, it.vat], [4, it.subtotal]].forEach(function (p) {
+        var t = fm(num(p[1]), cur); if (tr.cells[p[0]].textContent !== t) tr.cells[p[0]].textContent = t;
+      });
+    });
+  }
+
+  function boot() { ensureOptions(); syncRate(false); wrapFns(); patchPOList(); patchPORows(); }
   /* The app throttles timers while it loads, so start from DOM events and a mutation observer instead. */
   var queued = false;
   function schedule() {
