@@ -544,7 +544,7 @@ Planned actions:
 
   /* ---------- stamping currency on documents that did not store it ---------- */
   var META = {
-    quotes: { party: "quoteCustomer", pf: ["customer"], cur: "quoteCurrency", rate: ["quoteExchangeRate", "quoteRate"], kind: "customers" },
+    quotes: { party: "quoteCustomer", pf: ["customer"], cur: "quoteCurrency", rate: ["quoteRate", "quoteExchangeRate"], kind: "customers" },
     orders: { party: "orderCustomer", pf: ["customerName", "customer"], cur: "orderCurrency", rate: ["orderExchangeRate"], kind: "customers" },
     creditNotes: { party: "creditCustomer", pf: ["customer"], cur: "creditNoteCurrency", rate: ["creditNoteRate"], kind: "customers" },
     supplierDebitNotes: { party: "debitSupplier", pf: ["supplier"], cur: "debitCurrency", rate: ["debitCurrencyRate"], kind: "suppliers" }
@@ -579,7 +579,7 @@ Planned actions:
   var FORMS = [
     { k: "invoice", card: "invoiceSummaryCard", cur: "invoiceCurrency", rate: ["invoiceExchangeRate"], skip: 1 },
     { k: "bill", card: "billSummaryCard", cur: "billCurrency", rate: ["billCurrencyRate"], skip: 1 },
-    { k: "quote", card: "quoteSummaryCard", party: "quoteCustomer", pk: "customers", prod: "quoteProductSelect", ds: 1, price: "quoteItemPrice", cur: "quoteCurrency", rate: ["quoteExchangeRate", "quoteRate"] },
+    { k: "quote", card: "quoteSummaryCard", party: "quoteCustomer", pk: "customers", prod: "quoteProductSelect", ds: 1, price: "quoteItemPrice", cur: "quoteCurrency", rate: ["quoteRate", "quoteExchangeRate"] },
     { k: "order", card: "orderSummaryCard", party: "orderCustomer", pk: "customers", prod: "orderProductSelect", ds: 1, price: "orderItemPrice", cur: "orderCurrency", rate: ["orderExchangeRate"] },
     { k: "credit", card: "creditSummaryCard", party: "creditCustomer", pk: "customers", prod: "creditItemSelect", ds: 1, price: "creditItemPrice", cur: "creditNoteCurrency", rate: ["creditNoteRate"] },
     { k: "bulkInvoice", card: "bulkInvoiceSummaryCard", prod: "bulkInvoiceProductSelect", ds: 1, price: "bulkInvoiceItemPrice", cur: "bulkInvoiceCurrency", rate: ["bulkInvoiceCurrencyRate"] },
@@ -619,9 +619,8 @@ Planned actions:
     });
     p.addEventListener("input", function (e) { if (e.isTrusted) delete p.dataset.acxAuto; });
     var ce = f.cur && $(f.cur);
-    if (ce) ce.addEventListener("change", function () { fillRate(f); convertPrice(f); if (f.k === "quote" && typeof window.renderQuoteItems === "function") setTimeout(function () { try { window.renderQuoteItems(); } catch (e) { } }, 0); });
+    if (ce) ce.addEventListener("change", function () { fillRate(f); convertPrice(f); });
     var re = firstEl(f.rate); if (re) re.addEventListener("input", function () { convertPrice(f); });
-    if (f.k === "quote") { var qr = $("quoteExchangeRate"); if (qr && qr !== re) qr.addEventListener("input", function () { convertPrice(f); }); }
     var pe = f.party && $(f.party);
     if (pe) pe.addEventListener("change", function () {
       var c = partyCur(f.pk, pe.value);
@@ -639,7 +638,7 @@ Planned actions:
       if (!cur || cur === b) { eq && eq.remove(); return; }
       var r = rateOf(f, cur); if (!(r > 0)) { eq && eq.remove(); return; }
       var tot = num(String(grand.textContent).replace(/,/g, ""));
-      var txt = "≈ " + fm(tot * r, b) + "  ·  1 " + cur + " = " + Number(r).toFixed(4) + " " + b + " (" + (num((firstEl(f.rate) || {}).value) > 0 && Math.abs(num(firstEl(f.rate).value) - cfgRate(cur)) > 1e-6 ? "document rate" : "Configuration rate") + ")";
+      var txt = "≈ " + fm(tot * r, b) + "  ·  rate " + Number(r).toFixed(4) + " ("  + (num((firstEl(f.rate) || {}).value) > 0 && Math.abs(num(firstEl(f.rate).value) - cfgRate(cur)) > 1e-6 ? "document rate" : "Configuration rate") + ")";
       if (!eq) { eq = document.createElement("div"); eq.id = id; eq.style.cssText = "text-align:right;font-size:12px;font-weight:600;color:#1d4ed8;margin-top:4px"; row.parentNode.insertBefore(eq, row.nextSibling); }
       if (eq.textContent !== txt) eq.textContent = txt;
     });
@@ -655,6 +654,37 @@ Planned actions:
   function ordersList(tb) { var view = window.__acxOrdersView || JR("orders", []); tb.querySelectorAll("tr").forEach(function (tr) { var c = tr.querySelector(".orderCheck"); if (!c) return; var d = view[Number(c.dataset.index)]; if (!d || !d.fxStamped) return; var t = num(d.total), p = num(d.paid); setCell(tr.cells[6], t, d.currency, d.exchangeRate); setCell(tr.cells[7], num(d.vat), d.currency, d.exchangeRate); setCell(tr.cells[8], p, d.currency, d.exchangeRate); setCell(tr.cells[9], Math.max(t - p, 0), d.currency, d.exchangeRate); }); }
   function creditList(tb) { var raw = JR("creditNotes", []); tb.querySelectorAll("tr").forEach(function (tr) { var c = tr.querySelector(".creditCheck"); if (!c) return; var d = raw.filter(function (n) { return String(n.id) === String(c.dataset.id); })[0]; if (!d || !d.fxStamped) return; var s = 0, v = 0; (d.items || []).forEach(function (i) { s += num(i.subtotal); v += num(i.vatAmount); }); setCell(tr.cells[5], s, d.currency, d.exchangeRate); setCell(tr.cells[6], v, d.currency, d.exchangeRate); setCell(tr.cells[7], s + v, d.currency, d.exchangeRate); }); }
   function debitList(tb) { var raw = JR("supplierDebitNotes", []); tb.querySelectorAll("tr").forEach(function (tr) { if (tr.cells.length < 7) return; var date = tr.cells[0].textContent.trim(), sup = tr.cells[1].textContent.trim(), nm = tr.cells[2].textContent.trim(), q = tr.cells[3].textContent.trim(); var hit = null; raw.forEach(function (n) { if (hit || !n.fxStamped || n.date !== date || n.supplier !== sup) return; (n.items || []).forEach(function (i) { if (!hit && i.name === nm && String(i.qty) === q) hit = { n: n, i: i }; }); }); if (!hit) return; var s = num(hit.i.subtotal), v = num(hit.i.vat), c = hit.n.currency, r = hit.n.exchangeRate; setCell(tr.cells[4], s, c, r); setCell(tr.cells[5], v, c, r); setCell(tr.cells[6], s + v, c, r); }); }
+  /* ---------- item rows inside the forms: show the document currency instead of the base currency ---------- */
+  var ITEMTB = { invoice: "invoiceItemTableBody", bill: "billItemsTableBody", quote: "quoteItemsTableBody", order: "orderItemTableBody", credit: "creditItemsTableBody",
+    bulkInvoice: "bulkInvoiceItemTableBody", recurringInvoice: "recurringInvoiceItemTableBody", po: "poItemsTableBody", bulkBill: "bulkBillItemsTableBody", rb: "rbItemTableBody", debit: "debitItemsTableBody" };
+  var MONEYTXT = /^\s*([A-Za-z]{3}|[^\d\s.,\-]{1,4})[\s\u00a0]*(-?[\d,]*\.?\d+)\s*$/;
+  function baseMark() { try { return fm(0, base()).replace(/[\d.,\s\u00a0\-]/g, ""); } catch (e) { return base(); } }
+  function itemRows(f, tb) {
+    var cur = curOf(f), b = base(), foreign = !!cur && cur !== b, k = num(window.__cvBase ? window.__cvBase(1) : 1) || 1, mark = baseMark();
+    tb.querySelectorAll("td").forEach(function (td) {
+      if (td.children.length) return;
+      if (td.dataset.acxV !== void 0) {
+        var want = foreign ? fm(num(td.dataset.acxV), cur) : td.dataset.acxO;
+        if (td.textContent !== want) td.textContent = want;
+        return;
+      }
+      if (!foreign) return;
+      var m = MONEYTXT.exec(td.textContent); if (!m) return;
+      if (m[1] !== b && m[1].toUpperCase() !== b && m[1] !== mark) return;
+      var stored = num(m[2].replace(/,/g, "")) / k;
+      td.dataset.acxO = td.textContent; td.dataset.acxV = String(stored);
+      td.textContent = fm(stored, cur);
+    });
+  }
+  function refreshItemRows() {
+    FORMS.forEach(function (f) {
+      var id = ITEMTB[f.k], tb = id && $(id); if (!tb) return;
+      watch(id, function (t) { itemRows(f, t); });
+      try { itemRows(f, tb); } catch (e) { console.warn("[party-currency] rows", e); }
+    });
+  }
+  document.addEventListener("change", function (e) { var t = e.target; if (t && t.tagName === "SELECT") setTimeout(refreshItemRows, 60); }, true);
+  document.addEventListener("input", function (e) { var t = e.target; if (t && t.tagName === "INPUT" && /rate/i.test(t.id || "")) setTimeout(refreshItemRows, 60); }, true);
   /* ---------- editing keeps the saved currency ---------- */
   function wrapEdit(fn, rawOnly, getDoc, curId, rateIds, baseIfPlain) {
     var o = window[fn]; if (typeof o !== "function" || o.__pc) return;
@@ -665,15 +695,18 @@ Planned actions:
     }; window[fn].__pc = 1;
   }
   function boot() {
-    FORMS.forEach(wire); updateCards();
+    FORMS.forEach(wire); updateCards(); refreshItemRows();
     watch("quoteTable", quotesList); watch("orderTable", ordersList); watch("creditNoteTable", creditList); watch("supplierDebitNotesTable", debitList);
-    wrapEdit("editQuote", 0, function (i) { return (window.__acxQuotesView || JR("quotes", []))[i]; }, "quoteCurrency", ["quoteExchangeRate", "quoteRate"]);
+    wrapEdit("editQuote", 0, function (i) { return (window.__acxQuotesView || JR("quotes", []))[i]; }, "quoteCurrency", ["quoteRate", "quoteExchangeRate"]);
     wrapEdit("editOrder", 0, function (i) { return (window.__acxOrdersView || JR("orders", []))[i]; }, "orderCurrency", ["orderExchangeRate"]);
     wrapEdit("editCreditNote", 1, function (id) { return JR("creditNotes", []).filter(function (n) { return String(n.id) === String(id); })[0]; }, "creditNoteCurrency", ["creditNoteRate"]);
     wrapEdit("editDebitNote", 1, function (i) { return JR("supplierDebitNotes", [])[i]; }, "debitCurrency", ["debitCurrencyRate"], true);
   }
   window.addEventListener("acx-currency-rates-updated", function () { FORMS.forEach(function (f) { try { fillRate(f); convertPrice(f); } catch (e) { } }); });
   var go = function () { boot(); setInterval(function () { try { boot(); } catch (e) { console.warn("[party-currency]", e); } }, 900); };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(go, 900); }); else setTimeout(go, 900);
+  /* app-3.js turns window.setTimeout / setInterval into no-ops until window.blockRender clears (~1.5s after load), so a timer started
+     while loading is silently dropped; wait for the flag to clear before starting the loop that wires the forms. */
+  function startWhenUnblocked() { if (window.blockRender) { requestAnimationFrame(startWhenUnblocked); return; } setTimeout(go, 300); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startWhenUnblocked); else startWhenUnblocked();
   window.acxPartyCurrency = { cfgRate: cfgRate, scale: scale, stamp: stamp, beforeWrite: beforeWrite };
 })();
