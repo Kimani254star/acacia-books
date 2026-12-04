@@ -318,8 +318,56 @@
     w.__acxRecurCur = 1;
     window[name] = w;
   }
+  /* ---- item tables + summary inside the forms: amounts in the form's currency (as the invoice item table does) ---- */
+  function formCur(f) { var cs = $(f.cur); return (cs && up(cs.value)) || base(); }
+  function setTxt(td, txt) { if (td && td.textContent !== txt) td.textContent = txt; }
+  function riItems(tb) {
+    var cur = formCur(RFORMS[0]), arr = [];
+    try { if (typeof recurringInvoiceItems !== "undefined" && Array.isArray(recurringInvoiceItems)) arr = recurringInvoiceItems; } catch (e) { }
+    [].forEach.call(tb.rows, function (tr, i) {
+      var it = arr[i]; if (!it || tr.cells.length < 5) return;
+      var vatTxt = fm(num(it.vat), cur), rt = String(it.tax == null ? "" : it.tax).trim();
+      setTxt(tr.cells[2], fm(num(it.price), cur));
+      setTxt(tr.cells[3], vatTxt + (/^\d+(\.\d+)?$/.test(rt) ? " (" + rt + "%)" : rt ? " (" + rt + ")" : ""));
+      setTxt(tr.cells[4], fm(num(it.total), cur));
+    });
+  }
+  function rbItems(tb) {
+    var cur = formCur(RFORMS[1]);
+    [].forEach.call(tb.rows, function (tr) {
+      if (tr.cells.length < 6) return;
+      [3, 4, 5].forEach(function (c) {
+        var td = tr.cells[c];
+        if (td.dataset.acxN === void 0) { var n = parseFloat(String(td.textContent).replace(/[^0-9.\-]/g, "")); if (!isFinite(n)) return; td.dataset.acxN = String(n); }
+        setTxt(td, fm(num(td.dataset.acxN), cur));
+      });
+    });
+  }
+  function rbSummary(box) {
+    var cur = formCur(RFORMS[1]), b = base(), r = num(($("rbRate") || {}).value);
+    [].forEach.call(box.children, function (row) {
+      var s = row.querySelectorAll("span");
+      if (s.length < 2 || String(s[0].textContent).trim() !== "Base currency") return;
+      var tot = (box.querySelector("div:nth-child(3) b") || {}).textContent;
+      var n = parseFloat(String(tot || "").replace(/[^0-9.\-]/g, ""));
+      if (cur === b || !(r > 0) || !isFinite(n)) return;
+      s[0].textContent = "Base currency (" + b + ")";
+      setTxt(s[1], fm(n * r, b));
+    });
+  }
+  function refreshItemTables() {
+    var a = $("recurringInvoiceItemTableBody"), c = $("rbItemTableBody"), d = $("rbSummary");
+    try { if (a) riItems(a); if (c) rbItems(c); if (d) rbSummary(d); } catch (e) { console.warn("[recurring-currency] items", e); }
+  }
+  document.addEventListener("change", function (e) { var id = e.target && e.target.id; if (id === "recurringInvoiceCurrency" || id === "rbCurrency") setTimeout(refreshItemTables, 30); }, true);
+  document.addEventListener("input", function (e) { var id = e.target && e.target.id; if (id === "rbRate" || id === "recurringInvoiceRate") setTimeout(refreshItemTables, 30); }, true);
+
   function wireRecurring() {
     syncAllRecur(false);
+    watchBody("recurringInvoiceItemTableBody", riItems);
+    watchBody("rbItemTableBody", rbItems);
+    watchBody("rbSummary", rbSummary);
+    refreshItemTables();
     guardSave("saveRecurringInvoice", RFORMS[0]);
     guardSave("rbSave", RFORMS[1]);
     watchBody("recurringInvoiceTable", riList);
