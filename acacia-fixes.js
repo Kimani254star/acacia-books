@@ -145,6 +145,44 @@ var CARDS=[
 var KEY="acx_ovChartCards",TKEY="acx_ovChartType",chart=null,timer=null;
 function $(i){return document.getElementById(i)}
 function parse(t){t=String(t||"");var neg=/^\s*\(/.test(t)||/-\s*\d/.test(t);var n=parseFloat(t.replace(/[^0-9.]/g,""));if(!isFinite(n))n=0;return neg?-n:n}
+var PKEY="acx_ovChartPeriod",CKEY="acx_ovChartCustom",pInit=!1;
+function ls(k){try{var v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
+function num(v){return parseFloat(v)||0}
+function cv(v){try{return window.__cvBase?window.__cvBase(v,"KES"):v}catch(e){return v}}
+function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function dstr(x){x=String(x||"");if(/^\d{4}-\d{2}-\d{2}/.test(x))return x.slice(0,10);var d=new Date(x);return isNaN(d.getTime())?"":ymd(d)}
+function periodKey(){var s=$("acxOvPeriod");if(s&&s.value)return s.value;try{return localStorage.getItem(PKEY)||"fy"}catch(e){return"fy"}}
+function range(){
+ var key=periodKey(),now=new Date(),r;
+ if(key==="custom"){var f=($("acxOvFrom")||{}).value,t=($("acxOvTo")||{}).value;if(f&&t&&f<=t)return{key:key,from:f,to:t,all:!1}}
+ try{if(window.FR&&FR.presetRange){r=FR.presetRange(key==="custom"?"fy":key)}}catch(e){}
+ if(!r){var y=now.getFullYear();r=key==="all"?{from:"1900-01-01",to:"2999-12-31"}:key==="today"?{from:ymd(now),to:ymd(now)}:{from:y+"-01-01",to:y+"-12-31"}}
+ return{key:key,from:r.from,to:r.to,all:key==="all"}}
+function periodVals(){
+ var R=range(),f=R.from,t=R.to,out={};
+ function inR(rec,k){if(R.all)return!0;var d=dstr(rec&&((k&&rec[k])||rec.date));return!!d&&d>=f&&d<=t}
+ try{if(window.FR&&FR.pnl){var st=FR.state?FR.state():{},o=Object.assign({},FR.DEFAULTS||{},{basis:st.basis,includeDrafts:st.includeDrafts,taxRate:st.taxRate,badDebtRate:st.badDebtRate,productBills:st.productBills});
+  var p=FR.pnl(f,t,o);if(p&&isFinite(p.net))out.dashYearlyProfitKPI=cv(p.net);
+  if(FR.cashflow){var c=FR.cashflow(f,t,o);if(c&&isFinite(c.net))out.dashCashFlowKPI=cv(c.net)}}}catch(e){}
+ try{out.dashAccountsReceivable=cv(ls("invoices").filter(function(r){return inR(r)}).reduce(function(s,r){return s+Math.max(0,num(r.totalKES||r.total)-num(r.amountPaid||r.paid))},0))}catch(e){}
+ try{out.dashAccountsPayable=cv(ls("bills").filter(function(r){return inR(r)}).reduce(function(s,r){return s+Math.max(0,num(r.total)-num(r.amountPaid||r.paid))},0))}catch(e){}
+ try{var oc=ls("operationalCosts").filter(function(r){return inR(r)});if(window.__acxSplitOpCosts)oc=window.__acxSplitOpCosts(oc).opex;out.dashOpCostsKPI=cv(oc.reduce(function(s,r){return s+num(r.amount||r.total)},0))}catch(e){}
+ try{out.dashTaxesKPI=cv(ls("taxPayments").filter(function(r){return inR(r)}).reduce(function(s,r){return s+num(r.amount!=null?r.amount:r.total)},0))}catch(e){}
+ try{var pr=ls("payrollRecords"),pv;
+  if(pr.length){pv=pr.filter(function(r){var k=String(r.month||r.date||"");if(R.all)return!0;if(/^\d{4}-\d{2}$/.test(k))return k+"-31">=f&&k+"-01"<=t;return inR(r)}).reduce(function(s,r){return s+num(r.net!=null?r.net:r.total!=null?r.total:r.gross)},0)}
+  else pv=ls("payrollPayments").filter(function(r){return inR(r)}).reduce(function(s,r){return s+num(r.net!=null?r.net:r.total)},0);
+  out.dashPayrollKPI=cv(pv)}catch(e){}
+ return out}
+function periodLabel(){var R=range(),s=($("acxOvPeriod")||{}),nm=s.options&&s.selectedIndex>-1?s.options[s.selectedIndex].text:"",L=$("acxOvPeriodLbl");if(!L)return;
+ var fmt=function(d){var x=new Date(d+"T00:00:00");return isNaN(x.getTime())?d:x.toLocaleDateString(void 0,{day:"2-digit",month:"short",year:"numeric"})};
+ L.textContent=(R.all?"All time":nm.replace("...","")+": "+fmt(R.from)+" – "+fmt(R.to))+" · Stock is shown as at today"}
+function initPeriod(){var s=$("acxOvPeriod");if(!s)return;
+ if(!pInit){pInit=!0;try{var v=localStorage.getItem(PKEY);if(v&&s.querySelector('option[value="'+v+'"]'))s.value=v;var c=JSON.parse(localStorage.getItem(CKEY)||"null");if(c){if($("acxOvFrom"))$("acxOvFrom").value=c.from||"";if($("acxOvTo"))$("acxOvTo").value=c.to||""}}catch(e){}}
+ var box=$("acxOvCustomBox");if(box){var on=s.value==="custom";box.classList.toggle("hidden",!on);box.classList.toggle("flex",on)}
+ periodLabel()}
+window.acxOvPeriodChange=function(){var s=$("acxOvPeriod");if(!s)return;
+ try{localStorage.setItem(PKEY,s.value);localStorage.setItem(CKEY,JSON.stringify({from:($("acxOvFrom")||{}).value||"",to:($("acxOvTo")||{}).value||""}))}catch(e){}
+ initPeriod();render()};
 function loadSel(){try{var v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v))return v}catch(e){}return CARDS.map(function(c){return c.id})}
 function saveSel(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
 function selected(){var a=loadSel();return CARDS.filter(function(c){return a.indexOf(c.id)>-1})}
@@ -164,7 +202,7 @@ function render(){
  if(typeEl)typeEl.__acxInit=!0;
  var type=typeEl?typeEl.value:"bar";try{localStorage.setItem(TKEY,type)}catch(e){}
  if(empty)empty.classList.toggle("hidden",sel.length>0);
- var vals=sel.map(function(c){var el=$(c.id);return parse(el&&el.textContent)});
+ initPeriod();var PV=periodVals();var vals=sel.map(function(c){if(PV[c.id]!=null&&isFinite(PV[c.id]))return PV[c.id];var el=$(c.id);return parse(el&&el.textContent)});
  var txt=getComputedStyle(document.body).color||"#334155";
  var doughnut=type==="doughnut";
  if(doughnut)vals=vals.map(Math.abs);
@@ -261,3 +299,111 @@ wrap("resetBulkForm",function(){setPricing(null);refresh()})}
 function start(){bind();hook();setTimeout(function(){bind();hook()},1500);setTimeout(function(){bind();hook();refresh()},4000)}
 document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
 })()}catch(e){console.error("[acacia bulk pricing]",e)}
+
+try{(function(){"use strict";
+/* Dashboard Graphs: every chart gets the same period dropdown as the Overview chart (presets come from the P&L engine, FR.presetRange). */
+if(window.__acxGraphPeriod)return;window.__acxGraphPeriod=!0;
+var IDS=["cashFlowFilter","receivablesAgingFilter","supplierAgingFilter","monthlyProfitFilter","yearlyProfitFilter","financialDistributionFilter","taxesBreakdownFilter","operationalCostsFilter"];
+var KEYS=["fy","lastFy","ytd","thisMonth","lastMonth","thisQuarter","lastQuarter","last30","last90","last12","thisWeek","today","all","custom"];
+var MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function $(i){return document.getElementById(i)}
+function ls(k){try{var v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
+function num(v){return parseFloat(v)||0}
+function cv(v){try{return window.__cvBase?window.__cvBase(v,"KES"):v}catch(e){return v}}
+function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function dstr(x){x=String(x||"");if(/^\d{4}-\d{2}-\d{2}/.test(x))return x.slice(0,10);var d=new Date(x);return isNaN(d.getTime())?"":ymd(d)}
+function isPreset(v){return KEYS.indexOf(v)>-1}
+function selVal(id){var s=$(id);return s?s.value:"fy"}
+function range(id){
+ var key=selVal(id),now=new Date(),r;
+ if(key==="custom"){var f=($(id+"_from")||{}).value,t=($(id+"_to")||{}).value;if(f&&t&&f<=t)return{key:key,from:f,to:t,all:!1}}
+ try{if(window.FR&&FR.presetRange)r=FR.presetRange(key==="custom"?"fy":key)}catch(e){}
+ if(!r){var y=now.getFullYear();r=key==="all"?{from:"1900-01-01",to:"2999-12-31"}:key==="today"?{from:ymd(now),to:ymd(now)}:{from:y+"-01-01",to:y+"-12-31"}}
+ return{key:key,from:r.from,to:r.to,all:key==="all"}}
+/* used by app-3.js monthsWindow() for the Financial Distribution, Taxes and Operational Costs charts */
+window.acxGrWindow=function(id){var s=$(id);if(!s||!isPreset(s.value))return void 0;var R=range(id);
+ if(R.all)return{from:new Date("1900-01-01T00:00:00"),to:new Date("2999-12-31T23:59:59")};
+ return{from:new Date(R.from+"T00:00:00"),to:new Date(R.to+"T23:59:59")}};
+/* time buckets: days for short periods, months otherwise */
+function buckets(R,minDate){
+ var from=R.from,to=R.to;
+ if(R.all){from=minDate||ymd(new Date(new Date().getFullYear(),new Date().getMonth()-11,1));to=ymd(new Date())}
+ var a=new Date(from+"T00:00:00"),b=new Date(to+"T00:00:00"),span=Math.round((b-a)/864e5)+1,B={gran:span<=62?"day":"month",labels:[],idx:{}};
+ if(B.gran==="day"){for(var d=new Date(a),n=0;d<=b&&n<62;d.setDate(d.getDate()+1),n++){B.idx[ymd(d)]=B.labels.length;B.labels.push(("0"+d.getDate()).slice(-2)+" "+MN[d.getMonth()])}return B}
+ var y=a.getFullYear(),m=a.getMonth(),ey=b.getFullYear(),em=b.getMonth(),multi=y!==ey,list=[];
+ while((y<ey||y===ey&&m<=em)&&list.length<600){list.push([y,m]);if(++m>11){m=0;y++}}
+ if(list.length>36)list=list.slice(list.length-36);
+ multi=list.length&&list[0][0]!==list[list.length-1][0];
+ list.forEach(function(p){B.idx[p[0]+"-"+("0"+(p[1]+1)).slice(-2)]=B.labels.length;B.labels.push(MN[p[1]]+(multi?" "+String(p[0]).slice(2):""))});
+ return B}
+function addTo(arr,recs,B,val,date){recs.forEach(function(r){if(!r)return;var d=date(r);if(!d)return;var i=B.idx[B.gran==="day"?d:d.slice(0,7)];if(i!=null)arr[i]+=val(r)})}
+function zero(B){return B.labels.map(function(){return 0})}
+function gdate(r){return dstr(r.date||r.paymentDate||r.createdAt||r.txDate)}
+function g(r){return num(r.total||r.amount||r.value)}
+function inv(r){var k=parseFloat(r.totalKES);return isNaN(k)?g(r):k}
+function minDateOf(sets){var m="";sets.forEach(function(s){s.recs.forEach(function(r){var d=s.date(r);if(d&&(!m||d<m))m=d})});return m}
+function put(canvasId,labels,datasets){
+ var cv0=$(canvasId);if(!cv0||!window.Chart||!Chart.getChart)return;var ch=Chart.getChart(cv0);if(!ch)return;
+ ch.data.labels=labels;datasets.forEach(function(ds,i){var t=ch.data.datasets[i];if(!t)return;Object.keys(ds).forEach(function(k){t[k]=ds[k]});t.barThickness=void 0});
+ ch.update()}
+function draw(){
+ try{
+ var invs=ls("invoices"),bills=ls("bills"),bp=ls("billPayments"),tax=ls("taxPayments"),pay=ls("payrollPayments"),oc=ls("operationalCosts"),man=ls("manualTransactions"),rec=ls("receipts");
+ var idate=function(r){return dstr(r.date||r.invoiceDate)},bdate=function(r){return dstr(r.date||r.issueDate||r.dueDate)};
+ var B,R;
+ /* Cash flow trend */
+ if($("cashFlowChart")){R=range("cashFlowFilter");B=buckets(R,R.all?minDateOf([{recs:invs,date:gdate},{recs:bills,date:gdate},{recs:tax,date:gdate},{recs:pay,date:gdate},{recs:oc,date:gdate},{recs:man,date:gdate}]):"");
+  var inc=zero(B),out=zero(B);
+  addTo(inc,invs,B,inv,gdate);addTo(inc,man.filter(function(e){return e&&(e.type==="Owner Contribution"||e.type==="Other Income")}),B,function(r){return num(r.amount||r.value)},gdate);
+  addTo(out,bills,B,g,gdate);addTo(out,tax,B,g,gdate);addTo(out,pay,B,g,gdate);addTo(out,oc,B,g,gdate);
+  var net=inc.map(function(v,i){return cv(v-out[i])});
+  put("cashFlowChart",B.labels,[{data:net,backgroundColor:net.map(function(e){return e>=0?"rgba(34,197,94,0.6)":"rgba(239,68,68,0.6)"}),borderColor:net.map(function(e){return e>=0?"rgba(34,197,94,1)":"rgba(239,68,68,1)"})}])}
+ /* Receivables: invoices vs receipts */
+ if($("receivablesAgingChart")){R=range("receivablesAgingFilter");B=buckets(R,R.all?minDateOf([{recs:invs,date:idate}]):"");
+  var a1=zero(B),a2=zero(B);
+  invs.forEach(function(e){var d=idate(e);if(!d)return;var i=B.idx[B.gran==="day"?d:d.slice(0,7)];if(i==null)return;a1[i]+=inv(e);
+   a2[i]+=rec.filter(function(x){return x.invoiceId===e.id}).reduce(function(s,x){return s+num(x.amount)},0)});
+  put("receivablesAgingChart",B.labels,[{data:a1.map(cv)},{data:a2.map(cv)}])}
+ /* Supplier: payments vs bills */
+ if($("supplierAgingChart")){R=range("supplierAgingFilter");B=buckets(R,R.all?minDateOf([{recs:bills,date:bdate},{recs:bp,date:gdate}]):"");
+  var s1=zero(B),s2=zero(B);
+  addTo(s1,bp,B,function(r){return num(r.amount)},function(r){return dstr(r.date||r.paymentDate||r.createdAt)});
+  addTo(s2,bills,B,function(r){return num(r.total||r.amount||r.subtotal)},bdate);
+  put("supplierAgingChart",B.labels,[{data:s1.map(cv)},{data:s2.map(cv)}])}
+ /* Profit trend: invoices - bills */
+ if($("profitChart")){R=range("monthlyProfitFilter");B=buckets(R,R.all?minDateOf([{recs:invs,date:gdate},{recs:bills,date:gdate}]):"");
+  var p1=zero(B),p2=zero(B);addTo(p1,invs,B,inv,gdate);addTo(p2,bills,B,g,gdate);
+  put("profitChart",B.labels,[{data:p1.map(function(v,i){return cv(v-p2[i])})}])}
+ }catch(e){console.warn("[graph period]",e)}}
+/* Yearly profit (profit breakdown) uses the same range through __acxProfitRange / __acxPnlSnapshot */
+function profitRange(){var fy=typeof window.getFiscalYear==="function"?window.getFiscalYear():null,R=range("yearlyProfitFilter");
+ return Object.assign({},fy||{},{start:R.from,end:R.to,__multi:!0})}
+function wrap(){
+ if(typeof window.renderCharts==="function"&&!window.renderCharts.__acxGr){
+  var o=window.renderCharts;
+  var w=function(){var r=o.apply(this,arguments);
+   try{if(isPreset(selVal("yearlyProfitFilter"))){window.__acxProfitRange=profitRange;if(typeof window.renderProfitBreakdownChart==="function")window.renderProfitBreakdownChart()}}catch(e){}
+   draw();return r};
+  w.__acxGr=!0;window.renderCharts=w;try{renderCharts=w}catch(e){}}
+ if(typeof window.__acxPnlSnapshot==="function"&&!window.__acxPnlSnapshot.__acxGr){
+  var op=window.__acxPnlSnapshot;
+  var ws=function(multi){
+   if(multi&&isPreset(selVal("yearlyProfitFilter"))){try{var R=range("yearlyProfitFilter");if(window.FR&&FR.pnl&&FR.state){var st=FR.state();return FR.pnl(R.from,R.to,Object.assign({},FR.DEFAULTS,{basis:st.basis,includeDrafts:st.includeDrafts,taxRate:st.taxRate,badDebtRate:st.badDebtRate,productBills:st.productBills}))}}catch(e){}}
+   return op.apply(this,arguments)};
+  ws.__acxGr=!0;window.__acxPnlSnapshot=ws}}
+var SK="acx_grPeriod_";
+function syncBox(id){var s=$(id),b=$(id+"_cbox");if(!s||!b)return;var on=s.value==="custom";b.classList.toggle("hidden",!on);b.classList.toggle("flex",on)}
+function save(id){try{localStorage.setItem(SK+id,JSON.stringify({v:selVal(id),f:($(id+"_from")||{}).value||"",t:($(id+"_to")||{}).value||""}))}catch(e){}}
+window.acxGrCustom=function(id){var s=$(id);if(!s)return;save(id);try{s.dispatchEvent(new Event("change"))}catch(e){}};
+function init(){
+ IDS.forEach(function(id){var s=$(id);if(!s||s.__acxGrInit)return;s.__acxGrInit=!0;
+  try{var c=JSON.parse(localStorage.getItem(SK+id)||"null");if(c){if(isPreset(c.v))s.value=c.v;if($(id+"_from"))$(id+"_from").value=c.f||"";if($(id+"_to"))$(id+"_to").value=c.t||""}}catch(e){}
+  if(!isPreset(s.value))s.value="fy";
+  syncBox(id);
+  s.addEventListener("change",function(){syncBox(id);save(id)},!0)});
+ wrap()}
+function start(){init();var n=0;(function again(){init();wrap();if(++n<20)setTimeout(again,500);else{try{if(window.Chart)draw()}catch(e){}}})();
+ setTimeout(function(){try{if(typeof window.renderCharts==="function")window.renderCharts()}catch(e){}},1500)}
+window.acxGraphsDraw=draw;
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
+})()}catch(e){console.error("[acacia dashboard graph periods]",e)}
