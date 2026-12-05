@@ -423,3 +423,203 @@ They will not be able to sign in until you activate them again. Their data and h
 `+count+" user(s) in this role will be updated. Any individual permission changes on them will be replaced."))return;if(role.builtin){var o=api.builtinOverrides();o[role.id]={description:role.description,permissions:perms},api.saveBuiltinOverrides(o)}else api.saveCustom(api.customRoles().map(function(r){return String(r.id).toLowerCase()===String(role.id).toLowerCase()?Object.assign({},r,{permissions:perms}):r}));list.forEach(function(u2){String(u2.companyId||"")===cid()&&String(u2.role||"").toLowerCase()===String(role.id).toLowerCase()&&(u2.permissions=clone(perms),u2.modules=mods.slice())}),saveUsers(list),log("Edit Permissions","Updated permissions for role "+role.name);try{api.renderRoles(),api.syncDropdown()}catch{}}else{var u=list[+P.id];if(!u)return;u.permissions=perms,u.modules=mods,saveUsers(list),log("Edit Permissions","Updated permissions for user "+(u.username||u.email));try{if(isSelf(u)){var cu=me();cu.permissions=clone(perms),cu.modules=mods.slice(),localStorage.setItem("loggedInUser",JSON.stringify(cu))}}catch{}}refreshUsers(),P.dirty=!1,summary();var st=$("acxumPState");st&&(st.textContent="✅ Saved",setTimeout(function(){st.textContent==="✅ Saved"&&(st.textContent="")},2500))}}function resetUserToRole(){var api=API(),u=allUsers()[+P.id],r=u&&api&&api.findRole(u.role);if(!r){alert("This user has no matching role to copy from.");return}confirm(`Replace this user's permissions with the "`+r.name+'" role defaults? (Not saved until you click Save.)')&&(P.perms=normalise(r.permissions),P.dirty=!0,drawMatrix())}function guardLeave(){return P.dirty&&!confirm("You have unsaved permission changes. Discard them?")?!1:(P.dirty=!1,!0)}document.addEventListener("click",function(e){var t=e.target.closest?e.target.closest("[data-acxum-tab],[data-acxum-toggle],[data-acxum-assign],[data-acxum-roleperms],[data-acxum-assign-close],[data-acxum-assign-save],[data-acxum-psave],[data-acxum-pdiscard],[data-acxum-preset]"):null;if(t)if(t.hasAttribute("data-acxum-tab")){var next=t.getAttribute("data-acxum-tab");if(active==="perms"&&next!=="perms"&&!guardLeave())return;setTab(next)}else if(t.hasAttribute("data-acxum-toggle"))toggleActive(+t.getAttribute("data-acxum-toggle"));else if(t.hasAttribute("data-acxum-assign"))openAssign(t.getAttribute("data-acxum-assign"));else if(t.hasAttribute("data-acxum-roleperms")){if(!guardLeave())return;P.type="role",P.id=t.getAttribute("data-acxum-roleperms"),setTab("perms"),renderPerms(!0)}else t.hasAttribute("data-acxum-assign-close")?closeAssign():t.hasAttribute("data-acxum-assign-save")?saveAssign(t.getAttribute("data-acxum-assign-save")):t.hasAttribute("data-acxum-psave")?savePerms():t.hasAttribute("data-acxum-pdiscard")?(P.dirty=!1,renderPerms(!0)):t.hasAttribute("data-acxum-preset")&&resetUserToRole()}),document.addEventListener("change",function(e){var t=e.target;if(!(!t||!t.id&&!t.classList))if(t.id==="acxumPType"){if(!guardLeave()){t.value=P.type;return}P.type=t.value,P.id="",renderPerms(!0)}else if(t.id==="acxumPTarget"){if(!guardLeave()){t.value=P.id;return}P.id=t.value,renderPerms(!0)}else t.id==="acxumUserStatus"?filterUsers():t.classList&&t.closest&&t.closest("#acxumMatrixWrap")&&onMatrixChange(t)}),document.addEventListener("input",function(e){var t=e.target;if(t){if(t.id==="acxumUserSearch")filterUsers();else if(t.id==="acxumPSearch")drawMatrix();else if(t.id==="acxumAssignSearch"){var q=t.value.toLowerCase().trim();Array.prototype.forEach.call(document.querySelectorAll("#acxumAssignList .acxum-row"),function(r){r.style.display=!q||r.getAttribute("data-t").indexOf(q)>-1?"flex":"none"})}}});var R={idx:"",mode:"all",sel:{},dirty:!1};function repList(){try{return window.acxCollectReports?window.acxCollectReports():[]}catch{return[]}}function companyUsers(){var out=[];return allUsers().forEach(function(u,i){String(u.companyId||"")===cid()&&out.push({u,i})}),out}function buildReps(){var pane=panes.reports;pane&&(pane.innerHTML='<h3 class="text-sm font-bold mb-1">📈 Report Access</h3><p class="text-xs text-gray-600 mb-2">Choose a user, then decide whether they can open <b>all reports</b> or <b>only the reports you tick</b>. Admins always see every report.</p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><select id="acxrepUser" class="p-2 border rounded" style="min-width:240px"></select><label class="text-sm" style="display:flex;gap:4px;align-items:center"><input type="radio" name="acxrepMode" value="all"> All reports</label><label class="text-sm" style="display:flex;gap:4px;align-items:center"><input type="radio" name="acxrepMode" value="limited"> Only selected</label><button type="button" class="acxum-btn" data-acxrep-save>💾 Save</button><span id="acxrepState" class="text-sm text-gray-600"></span></div><div id="acxrepTools" style="display:none;margin-bottom:8px;gap:8px;flex-wrap:wrap;align-items:center"><input id="acxrepSearch" class="p-2 border rounded" placeholder="Search reports" style="min-width:220px"><button type="button" class="acxum-btn alt" data-acxrep-all>Select all</button><button type="button" class="acxum-btn alt" data-acxrep-none>Clear</button><span id="acxrepCount" class="text-sm"></span></div><div id="acxrepList" style="max-height:60vh;overflow:auto;border:1px solid #d1d5db;border-radius:6px;padding:8px"></div>')}function loadRep(){var u=R.idx!==""?allUsers()[+R.idx]:null;R.sel={},R.mode="all",u&&(R.mode=u.reportAccessMode==="limited"?"limited":"all",(Array.isArray(u.reports)?u.reports:[]).forEach(function(id){R.sel[id]=!0})),R.dirty=!1}function renderReps(reload){if($("acxrepUser")){var us=companyUsers(),sel=$("acxrepUser");if(R.idx===""||!us.some(function(x){return String(x.i)===String(R.idx)})){var first=us.filter(function(x){return String(x.u.role||"").toLowerCase()!=="admin"})[0]||us[0];R.idx=first?String(first.i):"",reload=!0}sel.innerHTML=us.map(function(x){var role=x.u.role==="custom"?x.u.customRole||"custom":x.u.role||"";return'<option value="'+x.i+'"'+(String(x.i)===String(R.idx)?" selected":"")+">"+esc(x.u.username||x.u.email)+" ("+esc(role)+")</option>"}).join(""),reload&&loadRep(),drawReps()}}function drawReps(){var list=$("acxrepList"),u=R.idx!==""?allUsers()[+R.idx]:null;if(list){var isAdmin=!!u&&String(u.role||"").toLowerCase()==="admin";Array.prototype.forEach.call(document.querySelectorAll('input[name="acxrepMode"]'),function(r){r.checked=r.value===R.mode,r.disabled=isAdmin});var tools=$("acxrepTools");if(tools&&(tools.style.display=R.mode==="limited"&&!isAdmin?"flex":"none"),!u){list.innerHTML='<div style="color:#6b7280;padding:8px">No users yet.</div>';return}if(isAdmin){list.innerHTML='<div style="color:#6b7280;padding:8px">Admins always have access to every report.</div>';return}if(R.mode!=="limited"){list.innerHTML='<div style="color:#166534;padding:8px">✔ This user can open all reports. Choose “Only selected” to limit them.</div>',$("acxrepCount").textContent="";return}var reps=repList();if(!reps.length){list.innerHTML='<div style="color:#b45309;padding:8px">The report list has not loaded yet. Open the <b>Reports Hub</b> once, then come back and click Refresh.</div><button type="button" class="acxum-btn alt" data-acxrep-refresh>↻ Refresh</button>';return}var q=(($("acxrepSearch")||{}).value||"").toLowerCase().trim(),by={},order=[];reps.forEach(function(r){by[r.cat]||(by[r.cat]=[],order.push(r.cat)),by[r.cat].push(r)});var h="";order.forEach(function(cat){var rows=by[cat].filter(function(r){return!q||(r.label+" "+cat).toLowerCase().indexOf(q)>-1});rows.length&&(h+='<div style="font-weight:700;color:#1e3a8a;margin:8px 0 2px">'+esc(cat)+"</div>",rows.forEach(function(r){h+='<label style="display:flex;gap:6px;align-items:center;padding:2px 4px;font-size:13px"><input type="checkbox" class="acxrep-cb" value="'+esc(r.id)+'"'+(R.sel[r.id]?" checked":"")+"> "+esc(r.label)+"</label>"}))}),list.innerHTML=h||'<div style="color:#6b7280;padding:8px">No reports match.</div>',repCount(reps.length)}}function repCount(total){var n=Object.keys(R.sel).filter(function(k){return R.sel[k]}).length,el=$("acxrepCount");el&&(el.innerHTML="<b>"+n+"</b> of "+(total||repList().length)+" reports allowed"+(R.dirty?' <span style="color:#b45309;font-weight:600">● Unsaved</span>':""))}function saveReps(){var list=allUsers(),u=R.idx!==""?list[+R.idx]:null;if(u){if(String(u.role||"").toLowerCase()==="admin"){alert("Admins always see every report.");return}var chosen=Object.keys(R.sel).filter(function(k){return R.sel[k]});if(!(R.mode==="limited"&&!chosen.length&&!confirm("No reports are ticked, so this user will not be able to open any report. Continue?"))){u.reportAccessMode=R.mode==="limited"?"limited":"all",u.reports=R.mode==="limited"?chosen:[],saveUsers(list),log("Edit Report Access",(R.mode==="limited"?"Limited ":"All reports for ")+(u.username||u.email)+(R.mode==="limited"?" to "+chosen.length+" report(s)":""));try{if(isSelf(u)){var cu=me();cu.reportAccessMode=u.reportAccessMode,cu.reports=u.reports.slice(),localStorage.setItem("loggedInUser",JSON.stringify(cu))}}catch{}R.dirty=!1,repCount();var st=$("acxrepState");st&&(st.textContent="✅ Saved",setTimeout(function(){st.textContent==="✅ Saved"&&(st.textContent="")},2500))}}}document.addEventListener("click",function(e){var t=e.target.closest?e.target.closest("[data-acxrep-save],[data-acxrep-all],[data-acxrep-none],[data-acxrep-refresh]"):null;if(t)if(t.hasAttribute("data-acxrep-save"))saveReps();else if(t.hasAttribute("data-acxrep-refresh"))drawReps();else{var on=t.hasAttribute("data-acxrep-all");Array.prototype.forEach.call(document.querySelectorAll("#acxrepList .acxrep-cb"),function(c){c.checked=on,R.sel[c.value]=on}),R.dirty=!0,repCount()}}),document.addEventListener("change",function(e){var t=e.target;if(t)if(t.id==="acxrepUser"){if(R.dirty&&!confirm("You have unsaved report changes. Discard them?")){t.value=R.idx;return}R.idx=t.value,loadRep(),drawReps()}else t.name==="acxrepMode"?(R.mode=t.value,R.dirty=!0,drawReps()):t.classList&&t.classList.contains("acxrep-cb")&&(R.sel[t.value]=t.checked,R.dirty=!0,repCount())}),document.addEventListener("input",function(e){e.target&&e.target.id==="acxrepSearch"&&drawReps()});function boot(){build();var body=$("userTableBody");body&&!body.getAttribute("data-acx-um-obs")&&(body.setAttribute("data-acx-um-obs","1"),new MutationObserver(decorateUsers).observe(body,{childList:!0}),decorateUsers());var root=$("userManagementTab");root&&!root.getAttribute("data-acx-um-vis")&&(root.setAttribute("data-acx-um-vis","1"),new MutationObserver(function(){root.classList.contains("hidden")||(active==="users"&&decorateUsers(),active==="roles"&&decorateRoles(),active==="perms"&&!P.dirty&&renderPerms(!0))}).observe(root,{attributes:!0,attributeFilter:["class"]}))}function init(){boot(),setTimeout(boot,600),setTimeout(boot,2e3),setTimeout(enforceSession,2500)}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",init):init(),window.addEventListener("load",init)})();
 }
 }catch(e){console.error("[app-extras-all:acacia-user-management]",e)}
+
+try{
+/* Acacia Books - give report filters the same look as Profit & Loss:
+   Step 1: Filter by Month / Or Filter by Date Range / Clear - Apply - Export.
+   Works on the existing controls (ids, handlers and values are kept), so each
+   report's own Apply / Refresh / Export code keeps working. */
+(function () {
+  "use strict";
+  if (window.__acxReportFilterStyle) return;
+  window.__acxReportFilterStyle = true;
+
+  var BTN_CLEAR = "px-2 py-1 bg-gray-500 text-white rounded hover:bg-gray-400";
+  var BTN_APPLY = "px-3 py-1 bg-blue-900 text-white rounded hover:bg-blue-800";
+  var BTN_EXPORT = "px-1 py-1 bg-blue-900 text-white rounded hover:bg-blue-900";
+  var BTN_OTHER = "px-2 py-1 border rounded bg-gray-100 hover:bg-gray-200 text-sm";
+  var INP_FULL = "border px-2 py-1 rounded w-full mt-1";
+  var INP_HALF = "border px-2 py-1 rounded w-1/2";
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function monthRange(v) {
+    var m = /^(\d{4})-(\d{2})$/.exec(v || "");
+    if (!m) return null;
+    var y = +m[1], mo = +m[2];
+    return { from: y + "-" + pad(mo) + "-01", to: ymd(new Date(y, mo, 0)) };
+  }
+  function monthOf(from, to) {
+    var m = /^(\d{4})-(\d{2})-01$/.exec(from || "");
+    if (!m) return "";
+    var r = monthRange(m[1] + "-" + m[2]);
+    return r && r.to === to ? m[1] + "-" + m[2] : "";
+  }
+  function fire(el, type) {
+    try { el.dispatchEvent(new Event(type, { bubbles: true })); } catch (e) {}
+  }
+  function strip(el) { el.removeAttribute("style"); }
+
+  function build(fromEl, toEl, applyBtn, clearBtn, extras) {
+    var box = document.createElement("div");
+    box.className = "acx-plf";
+    if (extras && extras.length) {
+      var ex = document.createElement("div");
+      ex.className = "mb-4 flex flex-wrap gap-3 items-end";
+      extras.forEach(function (n) { ex.appendChild(n); });
+      box.appendChild(ex);
+    }
+    var m = document.createElement("div");
+    m.className = "mb-4";
+    m.innerHTML = '<label class="font-semibold">Step 1: Filter by Month</label>' +
+      '<input type="month" class="acx-plf-month ' + INP_FULL + '"/>';
+    var r = document.createElement("div");
+    r.className = "mb-4";
+    r.innerHTML = '<label class="font-semibold">Or Filter by Date Range</label>' +
+      '<div class="flex gap-2 mt-1 acx-plf-range"></div>';
+    var range = r.querySelector(".acx-plf-range");
+    strip(fromEl); strip(toEl);
+    fromEl.className = (fromEl.className.replace(/\b(border|px-\d|py-\d|rounded|w-\S+|text-sm|p-1)\b/g, "") + " " + INP_HALF).replace(/\s+/g, " ").trim();
+    toEl.className = (toEl.className.replace(/\b(border|px-\d|py-\d|rounded|w-\S+|text-sm|p-1)\b/g, "") + " " + INP_HALF).replace(/\s+/g, " ").trim();
+    range.appendChild(fromEl);
+    range.appendChild(toEl);
+    var b = document.createElement("div");
+    b.className = "mb-4 flex flex-wrap gap-2 acx-plf-btns";
+    box.appendChild(m); box.appendChild(r); box.appendChild(b);
+
+    var month = m.querySelector("input");
+    month.value = monthOf(fromEl.value, toEl.value);
+    month.addEventListener("change", function () {
+      var mr = monthRange(month.value);
+      if (!mr) return;
+      fromEl.value = mr.from; toEl.value = mr.to;
+      fire(fromEl, "input"); fire(toEl, "input");
+      if (applyBtn) applyBtn.click();
+    });
+    [fromEl, toEl].forEach(function (el) {
+      el.addEventListener("change", function () { month.value = monthOf(fromEl.value, toEl.value); });
+    });
+    return { box: box, btns: b, month: month };
+  }
+
+  function clearFn(fromEl, toEl, month, applyBtn, customClear) {
+    return function () {
+      if (customClear) { try { customClear.click(); } catch (e) {} }
+      fromEl.value = ""; toEl.value = ""; month.value = "";
+      fire(fromEl, "input"); fire(toEl, "input");
+      if (!customClear && applyBtn) applyBtn.click();
+    };
+  }
+
+  /* Group 1: panels with Start Date / End Date + Apply / Clear / Export */
+  function upgradeStartEnd(p) {
+    if (p.getAttribute("data-acx-plf") === "1") return;
+    var bar = p.querySelector(":scope > .flex.flex-wrap.items-end");
+    if (!bar) return;
+    /* reports that already have their own month filter are left as they are */
+    if (p.querySelector('input[type="month"]')) return;
+    var btnRow = bar.nextElementSibling;
+    if (!btnRow || !btnRow.querySelector("button")) return;
+    var dates = bar.querySelectorAll('input[type="date"]');
+    if (dates.length < 2) return;
+    var fromEl = dates[0], toEl = dates[1];
+
+    var extras = [];
+    [].slice.call(bar.children).forEach(function (c) {
+      if (c.querySelector && !c.querySelector('input[type="date"]') && c.nodeType === 1) extras.push(c);
+    });
+
+    var apply = null, clear = null, exp = null, others = [];
+    [].slice.call(btnRow.querySelectorAll("button")).forEach(function (bt) {
+      var t = (bt.textContent || "").toLowerCase();
+      if (/apply/.test(t)) apply = bt;
+      else if (/clear/.test(t)) clear = bt;
+      else if (/export|csv/.test(t)) exp = bt;
+      else others.push(bt);
+    });
+
+    var ui = build(fromEl, toEl, apply, clear, extras);
+    if (clear) {
+      strip(clear); clear.className = BTN_CLEAR; clear.textContent = "\uD83E\uDDF9 Clear Filter";
+      clear.addEventListener("click", function () { ui.month.value = ""; });
+      ui.btns.appendChild(clear);
+    } else {
+      var c2 = document.createElement("button");
+      c2.type = "button"; c2.className = BTN_CLEAR; c2.textContent = "\uD83E\uDDF9 Clear Filter";
+      c2.addEventListener("click", clearFn(fromEl, toEl, ui.month, apply, null));
+      ui.btns.appendChild(c2);
+    }
+    if (apply) { strip(apply); apply.className = BTN_APPLY; apply.textContent = "\u2705 Apply Filter"; ui.btns.appendChild(apply); }
+    if (exp) { strip(exp); exp.className = BTN_EXPORT; exp.textContent = "\u2B07\uFE0F Export CSV"; ui.btns.appendChild(exp); }
+    others.forEach(function (o) { strip(o); o.className = BTN_OTHER; ui.btns.appendChild(o); });
+
+    p.insertBefore(ui.box, bar);
+    bar.remove();
+    btnRow.remove();
+    p.setAttribute("data-acx-plf", "1");
+  }
+
+  /* Group 2: generic reports with a small from/to + Refresh/Print/CSV/PDF toolbar in the title bar */
+  function upgradeGeneric(p) {
+    var act = p.querySelector(":scope > .rep-panel-header > .rep-actions");
+    if (!act) return;
+    var fromEl = act.querySelector(".rep-from"), toEl = act.querySelector(".rep-to");
+    if (!fromEl || !toEl) return;
+    var apply = null, exp = null, others = [];
+    [].slice.call(act.querySelectorAll("button")).forEach(function (bt) {
+      var t = (bt.textContent || "").trim().toLowerCase();
+      if (t === "refresh" || /apply/.test(t)) apply = bt;
+      else if (t === "csv" || /export/.test(t)) exp = bt;
+      else others.push(bt);
+    });
+    var ui = build(fromEl, toEl, apply, null, null);
+    var c = document.createElement("button");
+    c.type = "button"; c.className = BTN_CLEAR; c.textContent = "\uD83E\uDDF9 Clear Filter";
+    c.addEventListener("click", clearFn(fromEl, toEl, ui.month, apply, null));
+    ui.btns.appendChild(c);
+    if (apply) { strip(apply); apply.className = BTN_APPLY; apply.textContent = "\u2705 Apply Filter"; ui.btns.appendChild(apply); }
+    if (exp) { strip(exp); exp.className = BTN_EXPORT; exp.textContent = "\u2B07\uFE0F Export CSV"; ui.btns.appendChild(exp); }
+    others.forEach(function (o) {
+      var t = (o.textContent || "").trim().toLowerCase();
+      strip(o); o.className = BTN_OTHER;
+      if (t === "print") o.textContent = "\uD83D\uDDA8\uFE0F Print";
+      ui.btns.appendChild(o);
+    });
+    act.remove();
+    var hdr = p.querySelector(":scope > .rep-panel-header");
+    hdr.insertAdjacentElement("afterend", ui.box);
+  }
+
+  function upgrade(p) {
+    try {
+      if (p.querySelector(":scope > .rep-panel-header > .rep-actions")) upgradeGeneric(p);
+      else upgradeStartEnd(p);
+    } catch (e) { console.warn("[acacia-report-filters]", p && p.id, e); }
+  }
+
+  var watched = typeof WeakSet === "function" ? new WeakSet() : null;
+  function watch(p) {
+    if (watched && watched.has(p)) return;
+    if (watched) watched.add(p);
+    /* some reports rebuild their whole panel on every refresh - restyle again */
+    new MutationObserver(function () {
+      if (p.querySelector(":scope > .rep-panel-header > .rep-actions")) upgrade(p);
+    }).observe(p, { childList: true });
+  }
+
+  function run() {
+    document.querySelectorAll(".report-view").forEach(function (p) {
+      if (p.id === "pnlReport") return;
+      upgrade(p);
+      if (p.querySelector(":scope > .rep-panel-header") || p.getAttribute("data-acx-plf") === "1") watch(p);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+  else run();
+  window.addEventListener("load", run);
+  /* panels that appear/render later */
+  var tries = 0, iv = setInterval(function () { run(); if (++tries > 10) clearInterval(iv); }, 1500);
+})();
+
+}catch(e){console.warn("[report filters]",e)}
