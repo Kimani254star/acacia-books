@@ -36,29 +36,23 @@
     '#fundsTab #fundsBankPlaceholder b{color:#334155}',
     '#fundsTab #bankDetailsSection:not(.hidden)~#fundsBankPlaceholder{display:none}',
 
-    /* overview */
-    '#fundsTab #fundsBankOverview{background:#fff;border:1px solid var(--fx-border,#e2e8f0);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px #0f172a0d}',
-    '#fundsTab .fbo-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}',
-    '#fundsTab .fbo-title{font-size:1.05rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-    '#fundsTab .fbo-badge{font-size:.65rem;font-weight:700;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;text-transform:uppercase;letter-spacing:.03em}',
-    '#fundsTab .fbo-sub{margin:3px 0 0;font-size:.78rem;color:#64748b}',
-    '#fundsTab .fbo-balance{text-align:right}',
-    '#fundsTab .fbo-balance small{display:block;font-size:.7rem;color:#64748b;text-transform:uppercase;letter-spacing:.04em}',
-    '#fundsTab .fbo-balance strong{font-size:1.35rem;font-weight:800;color:var(--fx-navy,#1e3a8a)}',
-    '#fundsTab .fbo-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}',
-    '#fundsTab .fbo-stat{border-radius:10px;padding:10px 12px;background:#f8fafc;border:1px solid #eef2f7}',
-    '#fundsTab .fbo-stat span{display:block;font-size:.7rem;color:#64748b}',
-    '#fundsTab .fbo-stat b{display:block;font-size:.95rem;margin-top:2px;color:#0f172a;word-break:break-word}',
-    '#fundsTab .fbo-stat.in{background:#f0fdf4;border-color:#dcfce7}#fundsTab .fbo-stat.in b{color:#15803d}',
-    '#fundsTab .fbo-stat.out{background:#fef2f2;border-color:#fee2e2}#fundsTab .fbo-stat.out b{color:#b91c1c}',
-    '#fundsTab .fbo-stat.net{background:#eff6ff;border-color:#dbeafe}',
-    '#fundsTab .fbo-recent h4{font-size:.8rem;font-weight:700;color:#334155;margin:0 0 6px}',
-    '#fundsTab .fbo-recent table{width:100%;border-collapse:collapse;font-size:.78rem}',
-    '#fundsTab .fbo-recent th{text-align:left;color:#64748b;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--fx-border,#e2e8f0)}',
-    '#fundsTab .fbo-recent td{padding:5px 6px;border-bottom:1px solid #f1f5f9}',
-    '#fundsTab .fbo-recent td.r,#fundsTab .fbo-recent th.r{text-align:right}',
-    '#fundsTab .fbo-recent .pos{color:#15803d;font-weight:600}#fundsTab .fbo-recent .neg{color:#b91c1c;font-weight:600}',
-    '#fundsTab .fbo-empty{font-size:.78rem;color:#94a3b8;padding:6px 0}',
+    /* overview: 4 KPI cards + 30-day chart */
+    '#fundsTab #fundsBankOverview{margin-bottom:12px}',
+    '#fundsTab .fbo-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin:0 0 10px}',
+    '#fundsTab .fbo-title{font-size:1rem;font-weight:800;color:#0f172a;margin:0}',
+    '#fundsTab .fbo-badge{font-size:.65rem;font-weight:700;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;text-transform:uppercase;letter-spacing:.03em;margin-left:6px}',
+    '#fundsTab .fbo-sub{margin:0;font-size:.78rem;color:#64748b}',
+    '#fundsTab .fbo-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}',
+    '#fundsTab .fbo-card{padding:12px 14px;border-radius:8px;border-left:4px solid;box-shadow:0 1px 3px #0f172a14}',
+    '#fundsTab .fbo-card span{display:block;font-size:.8rem;color:#4b5563}',
+    '#fundsTab .fbo-card b{display:block;font-size:.95rem;margin-top:3px;color:#111827;word-break:break-word}',
+    '#fundsTab .fbo-card.bal{background:#e8efec;border-color:#1e3a8a}',
+    '#fundsTab .fbo-card.in{background:#f0fdf4;border-color:#16a34a}',
+    '#fundsTab .fbo-card.out{background:#fef2f2;border-color:#dc2626}',
+    '#fundsTab .fbo-card.net{background:#fefce8;border-color:#ca8a04}',
+    '#fundsTab .fbo-chart{background:#fff;border-radius:8px;padding:12px;box-shadow:0 1px 3px #0f172a14}',
+    '#fundsTab .fbo-chart h4{font-size:.85rem;font-weight:600;margin:0 0 8px;color:#111827}',
+    '#fundsTab .fbo-chart .fbo-canvas{position:relative;height:320px}',
 
     /* tabs under the overview */
     '#fundsTab .funds-jumpnav{top:8px}',
@@ -165,63 +159,97 @@
   }
 
   /* ----------------------------------------------------------- overview */
+  var fboChart = null;
+
+  function isoDay(d) {
+    var y = d.getFullYear(), m = ('0' + (d.getMonth() + 1)).slice(-2), dd = ('0' + d.getDate()).slice(-2);
+    return y + '-' + m + '-' + dd;
+  }
+
+  /* per-bank daily money in / out for the last N days (transactions + transfers, bank's own currency) */
+  function dailySeries(bank, txs, trs, days) {
+    var inn = {}, out = {};
+    txs.forEach(function (t) {
+      var d = String(t.date || '').slice(0, 10); if (!d) return;
+      var s = sign(t), a = num(t.amount);
+      if (s > 0) inn[d] = (inn[d] || 0) + a; else if (s < 0) out[d] = (out[d] || 0) + a;
+    });
+    trs.forEach(function (t) {
+      var d = String(t.date || '').slice(0, 10); if (!d) return;
+      if (String(t.status || '').toLowerCase() === 'cancelled') return;
+      if (t.toBank === bank.name) inn[d] = (inn[d] || 0) + num(t.convertedAmount != null ? t.convertedAmount : t.amount);
+      if (t.fromBank === bank.name) out[d] = (out[d] || 0) + num(t.amount);
+    });
+    var res = [], today = new Date();
+    for (var i = days - 1; i >= 0; i--) {
+      var dt = new Date(today); dt.setDate(today.getDate() - i);
+      var k = isoDay(dt);
+      res.push({ key: k, label: dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), inflow: inn[k] || 0, outflow: out[k] || 0 });
+    }
+    return res;
+  }
+
+  function drawChart(cur, series) {
+    var cv = $('fboCanvas');
+    if (fboChart) { try { fboChart.destroy(); } catch (e) {} fboChart = null; }
+    if (!cv || typeof Chart === 'undefined') return;
+    fboChart = new Chart(cv, {
+      type: 'bar',
+      data: {
+        labels: series.map(function (p) { return p.label; }),
+        datasets: [
+          { label: 'Money In', data: series.map(function (p) { return p.inflow; }), backgroundColor: '#5FAE86', borderRadius: 3, maxBarThickness: 28 },
+          { label: 'Money Out', data: series.map(function (p) { return p.outflow; }), backgroundColor: '#DD8569', borderRadius: 3, maxBarThickness: 28 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: true, position: 'top', align: 'start', labels: { boxWidth: 10, font: { size: 11 } } },
+          tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + cur + ' ' + fmt(c.parsed.y || 0); } } }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+          y: { beginAtZero: true, grid: { color: '#eef2f7' }, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
   function renderOverview() {
     var box = $('fundsBankOverview');
     if (!box) return;
     var banks = ls('banks'), idx = selectedIndex(), bank = banks[idx];
-    if (!bank) { box.innerHTML = ''; return; }
+    if (!bank) {
+      if (fboChart) { try { fboChart.destroy(); } catch (e) {} fboChart = null; }
+      box.innerHTML = ''; return;
+    }
 
     var cur = bank.currency || 'KES';
     var txs = ls('transactions').filter(function (t) { return t && t.bank === bank.name; });
     var trs = ls('transfers').filter(function (t) { return t && (t.fromBank === bank.name || t.toBank === bank.name); });
 
-    var inAmt = 0, outAmt = 0, last = '';
+    var inAmt = 0, outAmt = 0;
     txs.forEach(function (t) {
       var s = sign(t), a = num(t.amount);
       if (s > 0) inAmt += a; else if (s < 0) outAmt += a;
-      if (t.date && String(t.date) > last) last = String(t.date);
-    });
-    var trIn = 0, trOut = 0;
-    trs.forEach(function (t) {
-      if (String(t.status || '').toLowerCase() === 'cancelled') return;
-      if (t.toBank === bank.name) trIn += num(t.toAmount != null ? t.toAmount : t.amount);
-      if (t.fromBank === bank.name) trOut += num(t.amount);
-      if (t.date && String(t.date) > last) last = String(t.date);
     });
 
-    var recent = txs.slice().sort(function (a, b) {
-      return String(b.date || '').localeCompare(String(a.date || ''));
-    }).slice(0, 5);
-
-    var rows = recent.map(function (t) {
-      var s = sign(t);
-      return '<tr><td>' + esc(t.date || '-') + '</td><td>' + esc(t.type || '-') + '</td><td>' + esc(t.ref || t.reference || t.party || '-') +
-        '</td><td class="r ' + (s > 0 ? 'pos' : s < 0 ? 'neg' : '') + '">' + (s > 0 ? '+' : s < 0 ? '−' : '') + fmt(num(t.amount)) + '</td></tr>';
-    }).join('');
-
-    var sub = [bank.chartAccount, bank.accountNumber && bank.accountNumber !== 'SYSTEM' ? 'A/C ' + bank.accountNumber : '', cur]
+    var sub = [bank.chartAccount, bank.accountNumber && bank.accountNumber !== 'SYSTEM' ? 'A/C ' + bank.accountNumber : '']
       .filter(Boolean).map(esc).join(' · ');
 
     box.innerHTML =
-      '<div class="fbo-head">' +
-        '<div><h3 class="fbo-title">🏦 ' + esc(bank.name) + (bank.system ? ' <span class="fbo-badge">System</span>' : '') + '</h3>' +
-        '<p class="fbo-sub">' + sub + '</p></div>' +
-        '<div class="fbo-balance" data-no-i18n="1"><small>Current balance</small><strong>' + esc(cur) + ' ' + fmt(num(bank.balance)) + '</strong></div>' +
+      '<div class="fbo-head"><h3 class="fbo-title">' + esc(bank.name) + (bank.system ? '<span class="fbo-badge">System</span>' : '') + '</h3>' +
+        (sub ? '<p class="fbo-sub">' + sub + '</p>' : '') + '</div>' +
+      '<div class="fbo-cards" data-no-i18n="1">' +
+        '<div class="fbo-card bal"><span>Total Balance</span><b>' + esc(cur) + ' ' + fmt(num(bank.balance)) + '</b></div>' +
+        '<div class="fbo-card in"><span>Total Inflow</span><b>' + esc(cur) + ' ' + fmt(inAmt) + '</b></div>' +
+        '<div class="fbo-card out"><span>Total Outflow</span><b>' + esc(cur) + ' ' + fmt(outAmt) + '</b></div>' +
+        '<div class="fbo-card net"><span>Net Position</span><b>' + esc(cur) + ' ' + fmt(inAmt - outAmt) + '</b></div>' +
       '</div>' +
-      '<div class="fbo-stats" data-no-i18n="1">' +
-        '<div class="fbo-stat in"><span>Money in</span><b>' + esc(cur) + ' ' + fmt(inAmt) + '</b></div>' +
-        '<div class="fbo-stat out"><span>Money out</span><b>' + esc(cur) + ' ' + fmt(outAmt) + '</b></div>' +
-        '<div class="fbo-stat net"><span>Net movement</span><b>' + esc(cur) + ' ' + fmt(inAmt - outAmt) + '</b></div>' +
-        '<div class="fbo-stat"><span>Transfers in</span><b>' + esc(cur) + ' ' + fmt(trIn) + '</b></div>' +
-        '<div class="fbo-stat"><span>Transfers out</span><b>' + esc(cur) + ' ' + fmt(trOut) + '</b></div>' +
-        '<div class="fbo-stat"><span>Transactions</span><b>' + txs.length + '</b></div>' +
-        '<div class="fbo-stat"><span>Last activity</span><b>' + esc(last || '—') + '</b></div>' +
-      '</div>' +
-      '<div class="fbo-recent"><h4>Recent transactions</h4>' +
-        (rows
-          ? '<table data-no-i18n="1"><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th class="r">Amount</th></tr></thead><tbody>' + rows + '</tbody></table>'
-          : '<div class="fbo-empty">No transactions on this account yet.</div>') +
-      '</div>';
+      '<div class="fbo-chart"><h4>Bank Balance Overview (Last 30 Days, ' + esc(cur) + ')</h4><div class="fbo-canvas"><canvas id="fboCanvas"></canvas></div></div>';
+
+    drawChart(cur, dailySeries(bank, txs, trs, 30));
   }
 
   function setActiveTab(anchorId) {
