@@ -123,10 +123,68 @@ window.acxDashTab=function(name){
  document.querySelectorAll("#acxDashTabs .acx-dash-tab").forEach(function(b){var on=b.getAttribute("data-dash-tab")===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false")});
  try{sessionStorage.setItem("acx_dashTab",name)}catch(e){}
  if(name==="graphs"){resizeCharts();setTimeout(resizeCharts,120);setTimeout(resizeCharts,500)}
+ if(name==="overview"&&window.acxOvChartRender){setTimeout(window.acxOvChartRender,30)}
 };
 function init(){var v="overview";try{v=sessionStorage.getItem("acx_dashTab")||"overview"}catch(e){}window.acxDashTab(v)}
 document.readyState==="loading"?document.addEventListener("DOMContentLoaded",init):init();
 })()}catch(e){console.error("[acacia dashboard tabs]",e)}
+
+try{(function(){"use strict";
+/* Dashboard Overview: one chart showing every KPI card, with a card filter and chart-type switch.
+   Values are read from the card elements themselves, so the chart always matches the cards. */
+if(window.__acxOvChart)return;window.__acxOvChart=!0;
+var CARDS=[
+{id:"dashStockKPI",label:"Stock",color:"#f59e0b"},
+{id:"dashCashFlowKPI",label:"Total Cash Flow",color:"#22c55e"},
+{id:"dashAccountsReceivable",label:"Accounts Receivable",color:"#3b82f6"},
+{id:"dashAccountsPayable",label:"Accounts Payable",color:"#f97316"},
+{id:"dashYearlyProfitKPI",label:"Net Profit",color:"#14b8a6"},
+{id:"dashOpCostsKPI",label:"Total Operational Costs",color:"#0ea5e9"},
+{id:"dashTaxesKPI",label:"Total Taxes",color:"#f43f5e"},
+{id:"dashPayrollKPI",label:"Total Payroll",color:"#6366f1"}];
+var KEY="acx_ovChartCards",TKEY="acx_ovChartType",chart=null,timer=null;
+function $(i){return document.getElementById(i)}
+function parse(t){t=String(t||"");var neg=/^\s*\(/.test(t)||/-\s*\d/.test(t);var n=parseFloat(t.replace(/[^0-9.]/g,""));if(!isFinite(n))n=0;return neg?-n:n}
+function loadSel(){try{var v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v))return v}catch(e){}return CARDS.map(function(c){return c.id})}
+function saveSel(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+function selected(){var a=loadSel();return CARDS.filter(function(c){return a.indexOf(c.id)>-1})}
+function buildList(){var l=$("acxOvFilterList");if(!l)return;var a=loadSel();
+l.innerHTML=CARDS.map(function(c){return'<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-ov-card="'+c.id+'"'+(a.indexOf(c.id)>-1?' checked':'')+'/><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+c.color+'"></span>'+c.label+'</label>'}).join("");
+l.querySelectorAll("input[data-ov-card]").forEach(function(cb){cb.addEventListener("change",function(){
+var s=[];l.querySelectorAll("input[data-ov-card]").forEach(function(x){if(x.checked)s.push(x.getAttribute("data-ov-card"))});saveSel(s);render()})})}
+window.acxOvSelectAll=function(on){saveSel(on?CARDS.map(function(c){return c.id}):[]);buildList();render()};
+window.acxOvToggleFilter=function(e){if(e)e.stopPropagation();var m=$("acxOvFilterMenu");if(m)m.classList.toggle("hidden")};
+document.addEventListener("click",function(e){var m=$("acxOvFilterMenu");if(m&&!m.classList.contains("hidden")&&!(e.target.closest&&e.target.closest("#acxOvFilterMenu")))m.classList.add("hidden")});
+function render(){
+ var cv=$("acxOvChart");if(!cv||!window.Chart)return;
+ var pane=$("acxDashOverview");if(pane&&pane.style.display==="none")return;
+ var sel=selected(),empty=$("acxOvEmpty");
+ var typeEl=$("acxOvChartType");
+ try{var st=localStorage.getItem(TKEY);if(st&&typeEl&&!typeEl.__acxInit){typeEl.value=st}}catch(e){}
+ if(typeEl)typeEl.__acxInit=!0;
+ var type=typeEl?typeEl.value:"bar";try{localStorage.setItem(TKEY,type)}catch(e){}
+ if(empty)empty.classList.toggle("hidden",sel.length>0);
+ var vals=sel.map(function(c){var el=$(c.id);return parse(el&&el.textContent)});
+ var txt=getComputedStyle(document.body).color||"#334155";
+ var doughnut=type==="doughnut";
+ if(doughnut)vals=vals.map(Math.abs);
+ if(chart){chart.destroy();chart=null}
+ if(!sel.length)return;
+ var cur=((($("dashStockKPI")||{}).textContent||"").match(/^[A-Za-z]+/)||["KES"])[0];
+ chart=new Chart(cv,{type:doughnut?"doughnut":"bar",
+  data:{labels:sel.map(function(c){return c.label}),datasets:[{label:"Amount",data:vals,backgroundColor:sel.map(function(c){return c.color}),borderRadius:doughnut?0:4}]},
+  options:{responsive:!0,maintainAspectRatio:!1,indexAxis:type==="horizontal"?"y":"x",
+   plugins:{legend:{display:doughnut,position:"right",labels:{color:txt}},
+    tooltip:{callbacks:{label:function(ctx){var raw=doughnut?ctx.raw:ctx.raw;return" "+cur+" "+Number(raw).toLocaleString(void 0,{minimumFractionDigits:2,maximumFractionDigits:2})}}}},
+   scales:doughnut?{}:{x:{ticks:{color:txt},grid:{color:"rgba(128,128,128,.15)"}},y:{ticks:{color:txt},grid:{color:"rgba(128,128,128,.15)"}}}}})}
+function later(){clearTimeout(timer);timer=setTimeout(render,150)}
+window.acxOvChartRender=render;
+function start(){buildList();
+ var tries=0;(function wait(){if(window.Chart){render();return}if(++tries<60)setTimeout(wait,250)})();
+ try{var mo=new MutationObserver(later);CARDS.forEach(function(c){var el=$(c.id);if(el)mo.observe(el,{childList:!0,characterData:!0,subtree:!0})})}catch(e){}
+ try{new MutationObserver(later).observe(document.documentElement,{attributes:!0,attributeFilter:["data-theme","class"]})}catch(e){}}
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
+})()}catch(e){console.error("[acacia dashboard overview chart]",e)}
 
 try{(function(){"use strict";
 /* Bulk Costing: Profit Margin, Advanced Pricing (markup / target margin / discount) and the cost + selling price summary,
