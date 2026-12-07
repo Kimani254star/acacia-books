@@ -1726,7 +1726,7 @@ try{
 
   function hintEl(rate){
     var h=$("acx-fxhint-"+rate.id);
-    if(!h){h=document.createElement("div");h.id="acx-fxhint-"+rate.id;h.style.cssText="font-size:12px;color:#1e3a8a;margin:-4px 0 8px;line-height:1.4";rate.parentNode.insertBefore(h,rate.nextSibling)}
+    if(!h){h=document.createElement("div");h.id="acx-fxhint-"+rate.id;h.setAttribute("data-no-i18n","1");h.style.cssText="font-size:12px;color:#1e3a8a;margin:-4px 0 8px;line-height:1.4";rate.parentNode.insertBefore(h,rate.nextSibling)}
     return h;
   }
   function labelEl(rate){var l=rate.previousElementSibling;return l&&l.tagName==="LABEL"?l:null}
@@ -1739,6 +1739,7 @@ try{
     var cur=up(bank.currency)||b;
     if(m.kind==="bill"&&foreignBill(billOf(sel))){hint.textContent="";return}   /* foreign bills use the bill-currency rate */
     var foreign=cur!==b,r=cfgRate(cur);
+    if(lab&&foreign)lab.setAttribute("data-no-i18n","1");
     if(lab)lab.textContent=foreign?"Exchange Rate (1 "+cur+" = ? "+b+"):":lab.dataset.acxOrig;
     if(fromChange)delete rate.dataset.acxUser;   /* choosing another bank resets to that bank's rate */
     if(!rate.dataset.acxUser){
@@ -1785,9 +1786,9 @@ try{
   function recurEnsure(){
     var s=$("erpRpBank");if(!s||$("erpRpRateBox"))return;
     var box=document.createElement("div");box.id="erpRpRateBox";box.style.display="none";
-    box.innerHTML='<label class="block text-sm font-semibold mb-1" id="erpRpRateLabel">Exchange Rate</label>'+
+    box.innerHTML='<label data-no-i18n="1" class="block text-sm font-semibold mb-1" id="erpRpRateLabel">Exchange Rate</label>'+
       '<input id="erpRpRate" type="number" step="0.0001" min="0.0001" value="1" class="border p-2 rounded w-full mb-1" />'+
-      '<div id="erpRpRateHint" style="font-size:12px;color:#1e3a8a;margin-bottom:12px;line-height:1.4"></div>';
+      '<div id="erpRpRateHint" data-no-i18n="1" style="font-size:12px;color:#1e3a8a;margin-bottom:12px;line-height:1.4"></div>';
     s.parentNode.insertBefore(box,s.nextSibling);
   }
   function recurApply(fromChange){
