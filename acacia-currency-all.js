@@ -1697,6 +1697,32 @@ try{
   }
   function rStr(r){return String(Math.round(r*1e6)/1e6)}
 
+  /* ---------- invoice foreign-currency maths (mirrors the bill logic) ----------
+     Invoice booked at c (base per 1 invoice-currency unit), received at h. foreign owed = applied / c; received base = foreign * h.
+     Bank credit = received base / the bank currency's rate (the invoice currency's own rate h when bank and invoice share a currency). */
+  function r2(v){return Math.round(v*100)/100}
+  function invFx(inv,bank,e2,h){
+    var b=base(),cur=up(inv&&inv.currency)||b,c=num(inv&&inv.exchangeRate);
+    if(!inv||cur===b||!(c>0))return null;
+    h=num(h);if(!(h>0))h=cfgRate(cur)||c;
+    var bc=up(bank&&bank.currency)||b,br=bc===b?1:(bc===cur?h:(cfgRate(bc)||1)),rb=e2*h/c;
+    return{cur:cur,c:c,h:h,bankRate:br,bankCur:bc,receivedBase:rb,fx:rb-e2,bankCredit:r2(rb/br)};
+  }
+  window.acxInvPayCalc=function(inv,bank,e2,h){return invFx(inv,bank,num(e2),h)};
+  window.acxInvFxFields=function(inv,bank,e2,applied,rate,credit,fx){
+    e2=num(e2);var o={bankCurrency:bank&&bank.currency||"",bankPerBase:e2>0?num(credit)/e2:1,bankAmount:e2>0?r2(num(applied)*num(credit)/e2):0};
+    if(fx){o.fxKind="base";o.fxCurrency=fx.cur;o.fxBookRate=fx.c;o.fxPayRate=fx.h}
+    return o;
+  };
+  /* bank-currency value of reversing `amt` (base) of a receipt / recurring payment */
+  window.acxRcptBank=function(rec,amt){
+    amt=num(amt);if(!rec)return amt;
+    var k=num(rec.bankPerBase);if(k>0)return r2(amt*k);
+    var ba=Number(rec.bankAmount),a=num(rec.amount);
+    if(rec.bankAmount!=null&&rec.bankAmount!==""&&isFinite(ba)&&a>0&&rec.bankCurrency&&up(rec.bankCurrency)!==base())return r2(amt*ba/a);
+    return amt;
+  };
+
   var MODALS=[
     {bank:"invoicePaymentBank",rate:"invoicePaymentExchangeRate",amt:"invoicePaymentAmount",kind:"invoice",verb:"receive"},
     {bank:"bulkInvoicePaymentBank",rate:"bulkInvoicePaymentExchangeRate",amt:"bulkInvoicePaymentAmount",kind:"invoice",verb:"receive"},
@@ -1722,6 +1748,15 @@ try{
     }catch(e){}
     return null;
   }
+  function invoiceOf(sel){
+    try{
+      var h=sel.parentNode&&sel.parentNode.querySelector("h3");
+      var m=h&&/for\s+(?:Bulk\s+)?Invoice\s+(.+)$/i.exec(h.textContent.trim());
+      if(!m)return null;var no=m[1].trim(),all=lsList("invoices").concat(lsList("bulkInvoices"));
+      for(var i=0;i<all.length;i++){var x=all[i];if(x&&String(x.invoiceNumber||x.number||"")===no)return x}
+    }catch(e){}
+    return null;
+  }
   function foreignBill(b){return !!b&&up(b.currency)&&up(b.currency)!==base()&&num(b.currencyRate)>0}
 
   function hintEl(rate){
@@ -1737,6 +1772,21 @@ try{
     if(lab&&lab.dataset.acxOrig===undefined)lab.dataset.acxOrig=lab.textContent;
     if(!bank){hint.textContent="";if(lab&&lab.dataset.acxOrig!==undefined)lab.textContent=lab.dataset.acxOrig;return}
     var cur=up(bank.currency)||b;
+    if(m.kind==="invoice"){
+      var inv=invoiceOf(sel),f0=inv?invFx(inv,bank,0,0):null;
+      if(f0){   /* foreign-currency invoice: the field is the rate the invoice currency is received at */
+        if(lab){lab.setAttribute("data-no-i18n","1");lab.textContent="Exchange Rate (1 "+f0.cur+" = ? "+b+"):"}
+        if(fromChange)delete rate.dataset.acxUser;
+        var d0=cfgRate(f0.cur);
+        if(!rate.dataset.acxUser&&d0>0)rate.value=rStr(d0);
+        var a0=num(($(m.amt)||{}).value),f1=invFx(inv,bank,a0,num(rate.value));
+        hint.textContent=d0>0||rate.dataset.acxUser?
+          "Invoice booked at "+rStr(f1.c)+", received at "+rStr(f1.h)+(a0>0&&Math.abs(f1.fx)>=0.005?" → "+(f1.fx>0?"gain":"loss")+" of "+fm(Math.abs(f1.fx))+" "+b+" goes to Currency Adjustment.":".")+
+          (a0>0?" "+(bank.name||"Bank")+" will receive about "+fm(f1.bankCredit)+" "+f1.bankCur+".":""):
+          "⚠ No "+f0.cur+" rate in Configuration. Enter the rate for "+f0.cur+" to "+b+" manually.";
+        return;
+      }
+    }
     if(m.kind==="bill"&&foreignBill(billOf(sel))){hint.textContent="";return}   /* foreign bills use the bill-currency rate */
     var foreign=cur!==b,r=cfgRate(cur);
     if(lab&&foreign)lab.setAttribute("data-no-i18n","1");
@@ -1770,7 +1820,9 @@ try{
     if(t.id==="erpRpAmount")recurApply(false);
   },true);
 
-  /* ---------- Recurring Invoice payment screen (has no rate field of its own, so one is added) ---------- */
+  /* ---------- Recurring Invoice payment screen (has no rate field of its own, so one is added) ----------
+     Foreign invoice: the field is the rate the invoice currency is received at (booked rate -> Currency Adjustment).
+     Base-currency invoice paid into a foreign bank: the field is that bank currency's rate. */
   function recInvoice(){
     var no=($("erpRpInvNo")||{}).textContent;if(!no)return null;no=no.trim();
     var l=lsList("recurringInvoices");
@@ -1782,6 +1834,16 @@ try{
     var l=lsList("banks");
     for(var i=0;i<l.length;i++){if(String(l[i].id||l[i].name)===String(s.value))return{b:l[i],i:i}}
     return null;
+  }
+  function recCalc(inv,bank,amount,F){
+    var b=base(),dc=up(inv.currency)||b,bc=up(bank.currency)||b,c=num(inv.exchangeRate),foreign=dc!==b&&c>0;
+    if(foreign){
+      var f=invFx(inv,bank,amount*c,F);   /* amount*c = base value at booking */
+      return{foreign:true,dc:dc,bc:bc,c:c,h:f.h,credit:f.bankCredit,fx:f.fx,applied:amount*c,show:true};
+    }
+    if(bc===b)return{foreign:false,dc:dc,bc:bc,credit:amount,show:false};
+    var br=num(F)>0?num(F):cfgRate(bc);
+    return{foreign:false,dc:dc,bc:bc,h:br,credit:br>0?r2(amount/br):amount,show:true};
   }
   function recurEnsure(){
     var s=$("erpRpBank");if(!s||$("erpRpRateBox"))return;
@@ -1797,42 +1859,91 @@ try{
     if(!box||!rate)return;
     var bk=recBank(),inv=recInvoice(),b=base();
     if(!bk||!inv){box.style.display="none";rate.value="1";return}
-    var dc=up(inv.currency)||b,bc=up(bk.b.currency)||b;
-    if(dc===bc){box.style.display="none";rate.value="1";delete rate.dataset.acxUser;return}
+    var dc=up(inv.currency)||b,bc=up(bk.b.currency)||b,foreign=dc!==b&&num(inv.exchangeRate)>0;
+    if(!foreign&&bc===b){box.style.display="none";rate.value="1";delete rate.dataset.acxUser;return}
     box.style.display="";
-    lab.textContent="Exchange Rate (1 "+dc+" = ? "+bc+")";
+    var cur=foreign?dc:bc;
+    lab.textContent="Exchange Rate (1 "+cur+" = ? "+b+")";
     if(fromChange)delete rate.dataset.acxUser;
-    var dR=cfgRate(dc),bR=cfgRate(bc),def=(dR>0&&bR>0)?dR/bR:0;
-    if(!rate.dataset.acxUser&&def>0)rate.value=rStr(def);
-    var used=num(rate.value),a=num(($("erpRpAmount")||{}).value);
-    hint.textContent=(def>0||rate.dataset.acxUser)
-      ?(bk.b.name||"Bank")+" is a "+bc+" account but this invoice is in "+dc+". "+(used>0&&a>0?fm(a)+" "+dc+" will be received as about "+fm(a*used)+" "+bc+".":"")
-      :"⚠ No Configuration rate for "+dc+" or "+bc+". Enter the rate manually.";
+    var d=cfgRate(cur);
+    if(!rate.dataset.acxUser&&d>0)rate.value=rStr(d);
+    var a=num(($("erpRpAmount")||{}).value),k=recCalc(inv,bk.b,a,num(rate.value));
+    if(!(d>0)&&!rate.dataset.acxUser){hint.textContent="⚠ No "+cur+" rate in Configuration. Enter the rate manually.";return}
+    hint.textContent=foreign
+      ?"Invoice booked at "+rStr(k.c)+", received at "+rStr(k.h)+(a>0&&Math.abs(k.fx)>=0.005?" → "+(k.fx>0?"gain":"loss")+" of "+fm(Math.abs(k.fx))+" "+b+" goes to Currency Adjustment.":".")+(a>0?" "+(bk.b.name||"Bank")+" will receive about "+fm(k.credit)+" "+bc+".":"")
+      :(bk.b.name||"Bank")+" is a "+bc+" account."+(a>0?" About "+fm(k.credit)+" "+bc+" will be received.":"");
   }
-  /* the original save adds the typed amount to the bank unchanged; correct it to the bank's own currency afterwards */
+  /* the original save adds the typed amount to the bank unchanged; correct it to the bank's own currency afterwards and record the rate details */
   document.addEventListener("click",function(e){
     var t=e.target;if(!t||t.id!=="erpRpSave")return;
     var bk=recBank(),inv=recInvoice(),rate=$("erpRpRate");if(!bk||!inv||!rate)return;
-    var b=base(),dc=up(inv.currency)||b,bc=up(bk.b.currency)||b;if(dc===bc)return;
-    var r=num(rate.value);if(!(r>0))return;
     var amount=num(($("erpRpAmount")||{}).value);if(!(amount>0))return;
-    var before=num(bk.b.balance),nPay=lsList("recurringPayments").length,idx=bk.i;
+    var k=recCalc(inv,bk.b,amount,num(rate.value));
+    var before=num(bk.b.balance),nPay=lsList("recurringPayments").length,idx=bk.i,bname=bk.b.name;
     setTimeout(function(){
       try{
-        if(lsList("recurringPayments").length<=nPay)return;   /* validation stopped the save */
+        var pays=lsList("recurringPayments");if(pays.length<=nPay)return;   /* validation stopped the save */
         var banks=lsList("banks"),bank=banks[idx];if(!bank)return;
-        var received=Math.round(amount*r*100)/100;
-        bank.balance=Math.round((before+received)*100)/100;
-        localStorage.setItem("banks",JSON.stringify(banks));
-        ["recurringPayments","customerPayments"].forEach(function(k){
-          var l=lsList(k);if(!l.length)return;var p=l[l.length-1];
-          p.exchangeRate=r;p.bankCurrency=bc;p.bankAmount=received;p.invoiceCurrency=dc;
-          localStorage.setItem(k,JSON.stringify(l));
+        var credit=r2(k.credit),differs=Math.abs(credit-amount)>=0.005;
+        if(differs){bank.balance=r2(before+credit);localStorage.setItem("banks",JSON.stringify(banks))}
+        var last=pays[pays.length-1],pid=last&&last.id;
+        function tag(p){
+          p.bankCurrency=k.bc;p.bankAmount=credit;p.invoiceCurrency=k.dc;
+          if(k.foreign){p.fxKind="doc";p.fxCurrency=k.dc;p.fxBookRate=k.c;p.fxPayRate=k.h}
+          if(k.h)p.exchangeRate=k.h;
+        }
+        tag(last);localStorage.setItem("recurringPayments",JSON.stringify(pays));
+        ["customerPayments","manualTransactions","receipts"].forEach(function(key){
+          var l=lsList(key),hit=false;
+          l.forEach(function(p){if(p&&(p.id===pid||p.recurringPaymentId===pid||p.receiptId===pid||p.sourceId===pid)){if(key==="receipts"&&p.fxKind==null){p.bankCurrency=k.bc;p.bankAmount=credit}else tag(p);hit=true}});
+          hit&&localStorage.setItem(key,JSON.stringify(l));
         });
-        ["renderBankList","loadBanks","renderRecurringInvoices"].forEach(function(fn){try{typeof window[fn]==="function"&&window[fn]()}catch(x){}});
+        ["renderBankList","loadBanks","renderBankTable","renderRecurringInvoices","renderManualTransactions"].forEach(function(fn){try{typeof window[fn]==="function"&&window[fn]()}catch(x){}});
       }catch(x){console.warn("[payment-bank-rate] recurring",x)}
     },0);
   },true);
+
+  /* ---------- Invoice payments -> Currency Adjustment (derived, so deleting / reversing / editing a payment updates it) ---------- */
+  var syncing=false,timer=null;
+  window.acxSyncInvoiceFx=function(){
+    if(syncing)return false;syncing=true;
+    try{
+      var cur=lsList("currencyAdjustments"),auto=[],tx=lsList("manualTransactions"),have={};
+      tx.forEach(function(t){if(!t)return;[t.id,t.receiptId,t.sourceId].forEach(function(k){if(k!=null&&k!=="")have[String(k)]=1})});
+      function add(p,foreign,applied){
+        var c=num(p.fxBookRate),h=num(p.fxPayRate);
+        if(!(c>0&&h>0&&foreign>0))return;
+        var diff=foreign*h-applied;if(Math.abs(diff)<.005)return;
+        var gain=diff>0,a=Math.abs(diff),bank=p.bankName||p.bank||"Bank",inv=p.invoiceNumber||p.invoiceNo||"";
+        auto.push({id:"invfx-"+String(p.id),auto:true,source:"invoicePayment",paymentId:p.id,invoiceNumber:inv,customer:p.customer||p.customerName||"",date:p.date,bank:bank,
+          account:"Currency Gain/(Loss)",currency:p.fxCurrency,type:"Realized",balance:foreign,oldRate:c,rate:h,amount:diff,converted:diff,
+          note:"Invoice "+inv+(p.customer||p.customerName?" – "+(p.customer||p.customerName):"")+": booked at "+rStr(c)+", received at "+rStr(h),
+          journal:gain?[{account:bank,debit:applied+a,credit:0},{account:"Customer Receivables",debit:0,credit:applied},{account:"Currency Gain/(Loss)",debit:0,credit:a}]
+                      :[{account:bank,debit:applied-a,credit:0},{account:"Currency Gain/(Loss)",debit:a,credit:0},{account:"Customer Receivables",debit:0,credit:applied}]});
+      }
+      lsList("receipts").forEach(function(p){
+        if(!p||p.fxKind!=="base"||!have[String(p.id)])return;
+        var applied=num(p.amount),c=num(p.fxBookRate);if(applied>0&&c>0)add(p,applied/c,applied);
+      });
+      lsList("recurringPayments").forEach(function(p){
+        if(!p||p.fxKind!=="doc"||!have[String(p.id)])return;
+        var foreign=num(p.amount),c=num(p.fxBookRate);if(foreign>0&&c>0)add(p,foreign,foreign*c);
+      });
+      var kept=cur.filter(function(a){return!(a&&a.auto&&a.source==="invoicePayment")}),next=kept.concat(auto);
+      if(JSON.stringify(next)===JSON.stringify(cur))return false;
+      localStorage.setItem("currencyAdjustments",JSON.stringify(next));
+      ["updateTotalCurrencyAdjustment","renderCurrencyAdjustments","renderProfitLoss","renderBalanceSheet","renderBankTable"].forEach(function(fn){try{typeof window[fn]==="function"&&window[fn]()}catch(x){}});
+      return true;
+    }catch(e){console.warn("[invoice-fx] sync failed",e);return false}
+    finally{syncing=false}
+  };
+  function schedFx(){clearTimeout(timer);timer=setTimeout(function(){window.acxSyncInvoiceFx()},80)}
+  try{
+    var WATCH={receipts:1,recurringPayments:1,manualTransactions:1,customerPayments:1,invoices:1,recurringInvoices:1};
+    var origSet=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k){var r=origSet.apply(this,arguments);if(this===window.localStorage&&WATCH[k])schedFx();return r};
+  }catch(e){}
+  setTimeout(function(){window.acxSyncInvoiceFx()},1500);
 
   /* ---------- notice screens as they open ---------- */
   var queued=false;
