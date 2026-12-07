@@ -1849,6 +1849,18 @@ try{
     scan();
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+  /* Funds module: what a transaction is worth in its BANK's own currency.
+     Payments recorded from Invoices / Bills keep the base-currency amount in "amount" and the bank-currency amount in "bankAmount". */
+  window.acxTxBankAmount=function(t){
+    var a=parseFloat(String(t&&t.amount).replace(/[^0-9.-]+/g,""))||0;
+    if(!t)return a;
+    var ba=t.bankAmount;if(ba==null||ba===""||!isFinite(Number(ba)))return a;
+    var banks=lsList("banks"),bank=null;
+    for(var i=0;i<banks.length;i++){if(banks[i]&&banks[i].name===t.bank){bank=banks[i];break}}
+    var bc=up((bank&&bank.currency)||t.bankCurrency);
+    if(!bc||bc===base())return a;
+    var v=Math.abs(Number(ba));return a<0?-v:v;
+  };
   window.acxPayBankRate={refresh:scan,rateFor:cfgRate};
 })();
 }catch(e){console.error("[acacia-currency-all:acacia-payment-bank-rate]",e)}

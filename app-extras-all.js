@@ -237,7 +237,7 @@ try{
     var inn = {}, out = {};
     txs.forEach(function (t) {
       var d = String(t.date || '').slice(0, 10); if (!d) return;
-      var s = sign(t), a = num(t.amount);
+      var s = sign(t), a = num(window.acxTxBankAmount ? window.acxTxBankAmount(t) : t.amount);
       if (s > 0) inn[d] = (inn[d] || 0) + a; else if (s < 0) out[d] = (out[d] || 0) + a;
     });
     trs.forEach(function (t) {
@@ -297,7 +297,7 @@ try{
 
     var inAmt = 0, outAmt = 0;
     txs.forEach(function (t) {
-      var s = sign(t), a = num(t.amount);
+      var s = sign(t), a = num(window.acxTxBankAmount ? window.acxTxBankAmount(t) : t.amount);
       if (s > 0) inAmt += a; else if (s < 0) outAmt += a;
     });
 
