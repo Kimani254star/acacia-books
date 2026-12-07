@@ -3,7 +3,7 @@
 
 /* ===== acacia-currency-settings.js ===== */
 try{
-(function(){"use strict";var SUPPORTED=["USD","EUR","GBP","CNY"],FREQ_MS={Daily:864e5,Weekly:6048e5,Monthly:2592e6},PRIMARY="#1e3a8a",BORDER="#dbe3f5",NAMES={KES:"Kenyan Shilling",USD:"US Dollar",EUR:"Euro",GBP:"British Pound",AUD:"Australian Dollar",CAD:"Canadian Dollar",CHF:"Swiss Franc",CNY:"Chinese Yuan",JPY:"Japanese Yen",INR:"Indian Rupee",ZAR:"South African Rand",NGN:"Nigerian Naira",UGX:"Ugandan Shilling",TZS:"Tanzanian Shilling"},$=function(id){return document.getElementById(id)};function parse(v,fallback){try{var x=JSON.parse(v);return x??fallback}catch{return fallback}}function orgInfo(){var x=parse(localStorage.getItem("orgInfo"),{});return x&&typeof x=="object"&&!Array.isArray(x)?x:{}}function companyId(){try{var n=window.__companyNS;return n&&n.activeCompany?String(n.activeCompany()||""):""}catch{return""}}function saveInfo(info){localStorage.setItem("orgInfo",JSON.stringify(info));var id=companyId();if(id)try{localStorage.setItem("orgInfo_"+id,JSON.stringify(info))}catch{}try{window.__companySyncKick&&window.__companySyncKick()}catch{}}function read(key,fallback){var raw=localStorage.getItem(key);if(raw!=null)return parse(raw,fallback);var info=orgInfo(),cfg=info.currencySettings||{};return Object.prototype.hasOwnProperty.call(cfg,key)?cfg[key]:key==="exchangeRates"&&info.exchangeRates?info.exchangeRates:key==="appBaseCurrency"&&info.baseCurrency?info.baseCurrency:fallback}function write(key,value){localStorage.setItem(key,JSON.stringify(value));var info=orgInfo();info.currencySettings=info.currencySettings||{},info.currencySettings[key]=value,key==="exchangeRates"&&(info.exchangeRates=value),key==="appBaseCurrency"&&(info.baseCurrency=String(value||"KES").toUpperCase()),saveInfo(info)}function persistRates(value){var b=base(),existing=parse(localStorage.getItem("currencies"),[]);Array.isArray(existing)||(existing=[]);var byCode={};existing.forEach(function(x){x&&x.code&&(byCode[String(x.code).toUpperCase()]=x)});var keep=allowedCodes().concat([b]),catalog=Object.keys(value).filter(function(c){return keep.indexOf(c)>-1}).map(function(code){var old=byCode[code]||{};return Object.assign({},old,{code,name:old.name||NAMES[code]||code+" Currency",symbol:old.symbol||(code==="KES"?"KSh":code),rate:Number(value[code]),decimals:old.decimals==null?"2":old.decimals,base:code===b,active:!0})});write("exchangeRates",value),write("currencies",catalog);try{window.__CURRENCY_OPTIONS__=catalog.map(function(x){return x.code})}catch{}}function base(){return String(read("appBaseCurrency",orgInfo().baseCurrency||"KES")||"KES").replace(/^"|"$/g,"").toUpperCase()}function rates(){var r=read("exchangeRates",{})||{};(!r||typeof r!="object"||Array.isArray(r))&&(r={});var b=base();return r[b]=1,Object.keys(r).forEach(function(k){var v=Number(r[k]);v>0&&isFinite(v)?r[k]=v:delete r[k]}),r}function extras(){var x=read("acxExtraCurrencies",[]);return Array.isArray(x)?x.filter(function(i){return i&&/^[A-Z]{3}$/.test(i.code)}):[]}function extraCodes(){return extras().map(function(i){return i.code})}function isExtra(c){return extraCodes().indexOf(c)>-1}function allowedCodes(){var b=base();return["KES"].concat(SUPPORTED,extraCodes()).filter(function(c,i,a){return c!==b&&a.indexOf(c)===i})}function esc(v){return String(v??"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}function ensureStyle(){if(!$("acxCurrencySettingsCss")){var s=document.createElement("style");s.id="acxCurrencySettingsCss",s.textContent=".acx-cur-wrap{box-sizing:border-box;width:100%;max-width:100%;min-width:0;color:#14234f;font-size:14px}.acx-cur-head{display:flex;align-items:center;gap:12px;margin:0 0 12px}.acx-cur-title{font-size:20px;font-weight:800;color:"+PRIMARY+"}.acx-cur-sub,.acx-cur-muted{font-size:12px;color:#64748b}.acx-cur-card{box-sizing:border-box;width:100%;background:#fff;border:1px solid "+BORDER+";border-radius:12px;padding:14px;margin:0 0 12px}.acx-cur-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;background:#f8faff;border:1px solid "+BORDER+";border-radius:12px;padding:14px;margin-bottom:16px}.acx-cur-field label{display:block;font-weight:700;margin-bottom:6px;color:#172554}.acx-cur-field input,.acx-cur-field select{box-sizing:border-box;width:100%;min-height:40px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#fff;color:#172554}.acx-cur-btn{border:1px solid "+PRIMARY+";border-radius:7px;padding:8px 12px;font-weight:700;color:"+PRIMARY+";background:#fff;cursor:pointer}.acx-cur-btn.primary{background:"+PRIMARY+";color:#fff}.acx-cur-btn:disabled{opacity:.55;cursor:wait}.acx-cur-table-wrap{width:100%;overflow-x:auto}.acx-cur-table{width:100%;min-width:620px;border-collapse:collapse}.acx-cur-table th{background:#eef2ff;color:#172554;text-align:left;padding:10px;white-space:nowrap}.acx-cur-table td{border-bottom:1px solid #e5eaf5;padding:8px 10px}.acx-cur-table input{box-sizing:border-box;width:100%;max-width:190px;min-width:100px;border:1px solid #cbd5e1;border-radius:7px;padding:8px}.acx-cur-help{background:#f0f4ff;border:1px solid #cbd8ff;border-radius:10px;padding:13px}.acx-cur-help li{margin:5px 0}.acx-cur-status{font-size:12px;margin-top:8px;color:#475569;overflow-wrap:anywhere}@media(max-width:800px){.acx-cur-top{grid-template-columns:1fr}.acx-cur-head{align-items:flex-start}}",document.head.appendChild(s)}}function panel(){return $("currenciesTab")}function mount(p){var h=$("acxCurrencyRoot");if(!h||h.parentNode!==p){h=document.createElement("div");h.id="acxCurrencyRoot";p.appendChild(h)}Array.prototype.slice.call(p.children).forEach(function(n){var c=n.classList;n!==h&&!(c&&(c.contains("acx-settings-page-head")||c.contains("acx-settings-page-nav")))&&p.removeChild(n)});return h}function render(){var p=panel();if(!p)return!1;ensureStyle();var b=base(),r=rates(),names=Object.assign({},NAMES),updated=read("acxCurrencyLastUpdated","Not updated yet");extras().forEach(function(x){names[x.code]=x.name||x.code+" Currency"}),Object.keys(r).forEach(function(c){names[c]||(names[c]=c+" Currency")}),names[b]||(names[b]=b+" Currency");var baseList=["KES"].concat(SUPPORTED,extraCodes());baseList.indexOf(b)<0&&baseList.push(b);var opts=baseList.sort().map(function(c){return'<option value="'+esc(c)+'" '+(c===b?"selected":"")+">"+esc(c+" — "+names[c])+"</option>"}).join(""),rows=allowedCodes().filter(function(c){return r[c]>0}).sort().map(function(c){return"<tr><td>"+esc(names[c]||c)+"</td><td><strong>"+esc(c)+'</strong></td><td><input type="number" min="0.00000001" step="any" data-cur-rate="'+esc(c)+'" value="'+esc(r[c])+'" aria-label="Rate for '+esc(c)+'"></td><td>'+esc(updated)+'</td><td><button type="button" class="acx-cur-btn" data-cur-save="'+esc(c)+'">Save</button>'+(isExtra(c)?' <button type="button" class="acx-cur-btn" data-cur-del="'+esc(c)+'">Remove</button>':"")+'</td></tr>'}).join(""),auto=read("acxCurrencyAutoUpdate",!0)!==!1,freq=read("acxCurrencyFrequency","Daily");return mount(p).innerHTML='<div class="acx-cur-wrap"><div class="acx-cur-head"><div style="font-size:28px;color:'+PRIMARY+'">💱</div><div><div class="acx-cur-title">Currencies</div><div class="acx-cur-sub">Company base currency and exchange rates used throughout Acacia Books</div></div></div><div class="acx-cur-top"><div class="acx-cur-field"><label for="acxBaseCurrency">Base Currency *</label><select id="acxBaseCurrency">'+opts+'</select><div class="acx-cur-muted" style="margin-top:6px">Applies to this company only.</div></div><div><label style="font-weight:700;color:#172554"><input type="checkbox" id="acxAutoRates" '+(auto?"checked":"")+'> Auto Update Rates</label><div class="acx-cur-muted" style="margin:5px 0 9px">Automatically refresh configured exchange rates.</div><div class="acx-cur-field"><label for="acxRateFrequency">Update Frequency</label><select id="acxRateFrequency"><option '+(freq==="Daily"?"selected":"")+">Daily</option><option "+(freq==="Weekly"?"selected":"")+">Weekly</option><option "+(freq==="Monthly"?"selected":"")+'>Monthly</option></select></div></div><div><button type="button" class="acx-cur-btn primary" id="acxUpdateRates">↻ Update Rates</button><div class="acx-cur-status" id="acxRateStatus">Last updated: '+esc(updated)+'</div><div class="acx-cur-muted">Rates are stored separately for each company.</div></div></div><div class="acx-cur-head" style="justify-content:space-between;flex-wrap:wrap"><div><strong style="font-size:17px;color:'+PRIMARY+'">Exchange Rates</strong><div class="acx-cur-sub">1 unit of foreign currency = value in '+esc(b)+'.</div></div><span class="acx-cur-muted">'+esc(["USD","EUR","GBP","CNY"].concat(extraCodes()).join(" · "))+'</span></div><div class="acx-cur-card acx-cur-table-wrap"><table class="acx-cur-table"><thead><tr><th>Currency</th><th>Code</th><th>Rate (1 Unit = '+esc(b)+")</th><th>Last Updated</th><th>Actions</th></tr></thead><tbody>"+(rows||'<tr><td colspan="5" class="acx-cur-muted">Rates have not been fetched yet. Press Update Rates.</td></tr>')+'</tbody></table></div><div class="acx-cur-card"><strong style="font-size:15px;color:'+PRIMARY+'">Add Currency</strong><div class="acx-cur-muted" style="margin:4px 0 10px">USD, EUR, GBP and CNY are built in. Add any other currency by its 3-letter code; it then refreshes with the other rates and appears on invoices, bills and the other documents.</div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end"><div class="acx-cur-field" style="width:110px"><label for="acxNewCurCode">Code *</label><input id="acxNewCurCode" maxlength="3" placeholder="UGX" style="text-transform:uppercase"></div><div class="acx-cur-field" style="width:210px"><label for="acxNewCurName">Name (optional)</label><input id="acxNewCurName" placeholder="Ugandan Shilling"></div><div class="acx-cur-field" style="width:210px"><label for="acxNewCurRate">Rate (optional)</label><input id="acxNewCurRate" type="number" min="0.00000001" step="any" placeholder="1 unit = ? '+esc(b)+'"></div><button type="button" class="acx-cur-btn primary" id="acxAddCurrency">+ Add Currency</button></div><div class="acx-cur-status" id="acxAddCurStatus">Leave the rate empty to fetch the live rate.</div></div><div class="acx-cur-help"><strong>How it works</strong><ul><li>Choose the base currency for the selected company.</li><li>Rates for USD, EUR, GBP and CNY refresh automatically from live forex rates (checked when the app opens and every hour while it stays open). You can still type your own rate and press Save; the next automatic refresh replaces it.</li><li>Currencies you add under Add Currency are refreshed on the same schedule and can be removed again with Remove.</li><li>Rates are used by supported Sales, Purchases, Funds, Banking and Reports workflows.</li></ul></div></div>',$("acxBaseCurrency").onchange=function(){var next=this.value,old=base();if(next!==old){var current=rates(),divisor=Number(current[next]);divisor>0||(divisor=1),Object.keys(current).forEach(function(c){current[c]=c===next?1:current[c]/divisor}),current[next]=1,write("appBaseCurrency",next),persistRates(current),write("acxCurrencyLastUpdated",new Date().toLocaleString()),notify(),render()}},$("acxAutoRates").onchange=function(){write("acxCurrencyAutoUpdate",this.checked)},$("acxRateFrequency").onchange=function(){write("acxCurrencyFrequency",this.value)},p.querySelectorAll("[data-cur-save]").forEach(function(btn){btn.onclick=function(){var c=btn.getAttribute("data-cur-save"),input=p.querySelector('[data-cur-rate="'+c+'"]'),value=Number(input&&input.value);if(!(value>0&&isFinite(value)))return alert("Enter a rate greater than zero.");var current=rates();current[c]=value,persistRates(current),write("acxCurrencyLastUpdated",new Date().toLocaleString()),notify(),render()}}),$("acxUpdateRates").onclick=function(){updateRates()},$("acxAddCurrency").onclick=function(){addCurrency()},p.querySelectorAll("[data-cur-del]").forEach(function(btn){btn.onclick=function(){removeCurrency(btn.getAttribute("data-cur-del"))}}),!0}var SEL_IDS=["invoiceCurrency","orderCurrency","bulkInvoiceCurrency","quoteCurrency","creditNoteCurrency","recurringInvoiceCurrency","billCurrency","rbCurrency","bulkBillCurrency","purchaseOrderCurrency","debitCurrency","customerCurrency","supplierCurrency"];function ensureOptions(){extras().forEach(function(x){SEL_IDS.forEach(function(id){var s=$(id);if(s&&s.tagName==="SELECT"&&!Array.prototype.some.call(s.options,function(o){return o.value===x.code})){var o=document.createElement("option");o.value=x.code,o.textContent=x.code+" ("+(x.name||x.code)+")",s.appendChild(o)}})})}function addCurrency(codeArg,nameArg,rateArg){var code=String(codeArg!==void 0?codeArg:($("acxNewCurCode")||{}).value||"").trim().toUpperCase(),name=String(nameArg!==void 0?nameArg:($("acxNewCurName")||{}).value||"").trim(),rateIn=Number(rateArg!==void 0?rateArg:($("acxNewCurRate")||{}).value);function say(m){var st=$("acxAddCurStatus");st&&(st.textContent=m)}if(!/^[A-Z]{3}$/.test(code))return say("Enter a 3-letter currency code, e.g. UGX."),Promise.resolve(!1);if(code==="KES"||code===base()||allowedCodes().indexOf(code)>-1)return say(code+" is already set up."),Promise.resolve(!1);function finish(rate,src){var list=extras();list.push({code:code,name:name||NAMES[code]||code+" Currency"}),write("acxExtraCurrencies",list);var cur=rates();cur[code]=rate,persistRates(cur),write("acxCurrencyLastUpdated",new Date().toLocaleString()),ensureOptions(),notify(),activeTab()&&render(),say(code+" added ("+src+")."),$("acxAddCurStatus")&&($("acxAddCurStatus").textContent=code+" added ("+src+")."); return!0}if(rateIn>0&&isFinite(rateIn))return Promise.resolve(finish(rateIn,"manual rate"));say("Checking "+code+"…");return fetchRates(base()).then(function(live){var v=live[code];if(!(v>0&&isFinite(v)))throw new Error(code+" was not found in the live rate service. Enter a rate manually.");return finish(1/v,"live rate")}).catch(function(err){return say(err&&err.message||"Could not reach the rate service. Enter a rate manually."),!1})}function removeCurrency(code){if(!confirm("Remove "+code+"? Documents already saved in "+code+" keep their rate."))return;write("acxExtraCurrencies",extras().filter(function(i){return i.code!==code}));var cur=rates();delete cur[code],persistRates(cur),notify(),render()}function notify(){try{window.dispatchEvent(new Event("acx-currency-rates-updated"))}catch{}["renderCurrencyAdjustments","renderProfitLoss","renderBalanceSheet","renderBankTable","loadDashboardBanks","renderDashboard"].forEach(function(name){try{typeof window[name]=="function"&&window[name]()}catch{}});try{window.__companySyncKick&&window.__companySyncKick()}catch{}}function fetchRates(b){function norm(d){var o={};Object.keys(d).forEach(function(k){o[k.toUpperCase()]=Number(d[k])});return o}return fetch("https://open.er-api.com/v6/latest/"+encodeURIComponent(b),{cache:"no-store"}).then(function(res){if(!res.ok)throw new Error("Rate service returned "+res.status);return res.json()}).then(function(d){if(!d||d.result!=="success"||!d.rates)throw new Error("no usable rates");return norm(d.rates)}).catch(function(){return fetch("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/"+b.toLowerCase()+".json",{cache:"no-store"}).then(function(res){if(!res.ok)throw new Error("Backup rate service returned "+res.status);return res.json()}).then(function(d){var m=d&&d[b.toLowerCase()];if(!m)throw new Error("The rate services returned no usable rates.");return norm(m)})})}function updateRates(silent){var status=$("acxRateStatus"),btn=$("acxUpdateRates"),b=base();if(silent!==!0){status&&(status.textContent="Fetching latest rates…"),btn&&(btn.disabled=!0)}return fetchRates(b).then(function(live){var current=rates(),count=0;allowedCodes().forEach(function(c){var v=live[c];v>0&&isFinite(v)&&(current[c]=1/v,count++)});if(!count)throw new Error("No matching currencies were returned.");current[b]=1,persistRates(current),write("acxCurrencyLastUpdated",new Date().toLocaleString()),write("acxCurrencyLastFetched",Date.now()),notify(),activeTab()&&render();var s=$("acxRateStatus");s&&(s.textContent="Rates updated successfully · "+count+" currencies")}).catch(function(err){var s=$("acxRateStatus");s&&(s.textContent="Could not update rates: "+(err.message||"Check your connection"));var b2=$("acxUpdateRates");b2&&(b2.disabled=!1)})}var autoBusy=!1;function autoCheck(){if(autoBusy||navigator.onLine===!1||typeof fetch!="function")return;if(read("acxCurrencyAutoUpdate",!0)===!1)return;var r=rates(),missing=allowedCodes().some(function(c){return!(r[c]>0)}),last=Number(read("acxCurrencyLastFetched",0))||0,gap=FREQ_MS[read("acxCurrencyFrequency","Daily")]||FREQ_MS.Daily;if(!missing&&last&&Date.now()-last<gap)return;autoBusy=!0,updateRates(!0).then(function(){autoBusy=!1},function(){autoBusy=!1})}function limitOptions(){try{window.__CURRENCY_OPTIONS__=[base()].concat(allowedCodes())}catch{}}function activeTab(){return!!(panel()&&!panel().classList.contains("hidden")&&getComputedStyle(panel()).display!=="none")}function hookNavigation(){if(typeof window.showTab=="function"&&!window.showTab.__acxCurrencyHook){var original=window.showTab,wrapped=function(tab){var result=original.apply(this,arguments);return tab==="currenciesTab"&&setTimeout(render,0),result};wrapped.__acxCurrencyHook=!0,window.showTab=wrapped}}var lastCompany=null;function boot(){hookNavigation();try{ensureOptions()}catch{}var cid=companyId();lastCompany!==cid?(lastCompany=cid,limitOptions(),autoCheck(),activeTab()&&render()):activeTab()&&!$("acxBaseCurrency")&&render()}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",function(){boot(),setInterval(boot,700),setInterval(autoCheck,36e5)}):(boot(),setInterval(boot,700),setInterval(autoCheck,36e5)),window.acxUpdateCurrencyRates=function(){return updateRates()},window.acxRenderCurrencySettings=render,window.acxAddCurrency=addCurrency,window.acxRemoveCurrency=removeCurrency})();
+(function(){"use strict";var SUPPORTED=["USD","EUR","GBP","CNY"],FREQ_MS={Daily:864e5,Weekly:6048e5,Monthly:2592e6},PRIMARY="#1e3a8a",BORDER="#dbe3f5",NAMES={KES:"Kenyan Shilling",USD:"US Dollar",EUR:"Euro",GBP:"British Pound",AUD:"Australian Dollar",CAD:"Canadian Dollar",CHF:"Swiss Franc",CNY:"Chinese Yuan",JPY:"Japanese Yen",INR:"Indian Rupee",ZAR:"South African Rand",NGN:"Nigerian Naira",UGX:"Ugandan Shilling",TZS:"Tanzanian Shilling"},$=function(id){return document.getElementById(id)};function parse(v,fallback){try{var x=JSON.parse(v);return x??fallback}catch{return fallback}}function orgInfo(){var x=parse(localStorage.getItem("orgInfo"),{});return x&&typeof x=="object"&&!Array.isArray(x)?x:{}}function companyId(){try{var n=window.__companyNS;return n&&n.activeCompany?String(n.activeCompany()||""):""}catch{return""}}function saveInfo(info){localStorage.setItem("orgInfo",JSON.stringify(info));var id=companyId();if(id)try{localStorage.setItem("orgInfo_"+id,JSON.stringify(info))}catch{}try{window.__companySyncKick&&window.__companySyncKick()}catch{}}function read(key,fallback){var raw=localStorage.getItem(key);if(raw!=null)return parse(raw,fallback);var info=orgInfo(),cfg=info.currencySettings||{};return Object.prototype.hasOwnProperty.call(cfg,key)?cfg[key]:key==="exchangeRates"&&info.exchangeRates?info.exchangeRates:key==="appBaseCurrency"&&info.baseCurrency?info.baseCurrency:fallback}function write(key,value){localStorage.setItem(key,JSON.stringify(value));var info=orgInfo();info.currencySettings=info.currencySettings||{},info.currencySettings[key]=value,key==="exchangeRates"&&(info.exchangeRates=value),key==="appBaseCurrency"&&(info.baseCurrency=String(value||"KES").toUpperCase()),saveInfo(info)}function persistRates(value){var b=base(),existing=parse(localStorage.getItem("currencies"),[]);Array.isArray(existing)||(existing=[]);var byCode={};existing.forEach(function(x){x&&x.code&&(byCode[String(x.code).toUpperCase()]=x)});var keep=allowedCodes().concat([b]),catalog=Object.keys(value).filter(function(c){return keep.indexOf(c)>-1}).map(function(code){var old=byCode[code]||{};return Object.assign({},old,{code,name:old.name||NAMES[code]||code+" Currency",symbol:old.symbol||(code==="KES"?"KSh":code),rate:Number(value[code]),decimals:old.decimals==null?"2":old.decimals,base:code===b,active:!0})});write("exchangeRates",value),write("currencies",catalog);try{window.__CURRENCY_OPTIONS__=catalog.map(function(x){return x.code})}catch{}}function base(){return String(read("appBaseCurrency",orgInfo().baseCurrency||"KES")||"KES").replace(/^"|"$/g,"").toUpperCase()}function rates(){var r=read("exchangeRates",{})||{};(!r||typeof r!="object"||Array.isArray(r))&&(r={});var b=base();return r[b]=1,Object.keys(r).forEach(function(k){var v=Number(r[k]);v>0&&isFinite(v)?r[k]=v:delete r[k]}),r}function extras(){var x=read("acxExtraCurrencies",[]);return Array.isArray(x)?x.filter(function(i){return i&&/^[A-Z]{3}$/.test(i.code)}):[]}function extraCodes(){return extras().map(function(i){return i.code})}function isExtra(c){return extraCodes().indexOf(c)>-1}function allowedCodes(){var b=base();return["KES"].concat(SUPPORTED,extraCodes()).filter(function(c,i,a){return c!==b&&a.indexOf(c)===i})}function esc(v){return String(v??"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}function ensureStyle(){if(!$("acxCurrencySettingsCss")){var s=document.createElement("style");s.id="acxCurrencySettingsCss",s.textContent=".acx-cur-wrap{box-sizing:border-box;width:100%;max-width:100%;min-width:0;color:#14234f;font-size:14px}.acx-cur-head{display:flex;align-items:center;gap:12px;margin:0 0 12px}.acx-cur-title{font-size:20px;font-weight:800;color:"+PRIMARY+"}.acx-cur-sub,.acx-cur-muted{font-size:12px;color:#64748b}.acx-cur-card{box-sizing:border-box;width:100%;background:#fff;border:1px solid "+BORDER+";border-radius:12px;padding:14px;margin:0 0 12px}.acx-cur-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;background:#f8faff;border:1px solid "+BORDER+";border-radius:12px;padding:14px;margin-bottom:16px}.acx-cur-field label{display:block;font-weight:700;margin-bottom:6px;color:#172554}.acx-cur-field input,.acx-cur-field select{box-sizing:border-box;width:100%;min-height:40px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#fff;color:#172554}.acx-cur-btn{border:1px solid "+PRIMARY+";border-radius:7px;padding:8px 12px;font-weight:700;color:"+PRIMARY+";background:#fff;cursor:pointer}.acx-cur-btn.primary{background:"+PRIMARY+";color:#fff}.acx-cur-btn:disabled{opacity:.55;cursor:wait}.acx-cur-table-wrap{width:100%;overflow-x:auto}.acx-cur-table{width:100%;min-width:620px;border-collapse:collapse}.acx-cur-table th{background:#eef2ff;color:#172554;text-align:left;padding:10px;white-space:nowrap}.acx-cur-table td{border-bottom:1px solid #e5eaf5;padding:8px 10px}.acx-cur-table input{box-sizing:border-box;width:100%;max-width:190px;min-width:100px;border:1px solid #cbd5e1;border-radius:7px;padding:8px}.acx-cur-help{background:#f0f4ff;border:1px solid #cbd8ff;border-radius:10px;padding:13px}.acx-cur-help li{margin:5px 0}.acx-cur-status{font-size:12px;margin-top:8px;color:#475569;overflow-wrap:anywhere}@media(max-width:800px){.acx-cur-top{grid-template-columns:1fr}.acx-cur-head{align-items:flex-start}}",document.head.appendChild(s)}}function panel(){return $("currenciesTab")}function mount(p){var h=$("acxCurrencyRoot");if(!h||h.parentNode!==p){h=document.createElement("div");h.id="acxCurrencyRoot";p.appendChild(h)}Array.prototype.slice.call(p.children).forEach(function(n){var c=n.classList;n!==h&&!(c&&(c.contains("acx-settings-page-head")||c.contains("acx-settings-page-nav")))&&p.removeChild(n)});return h}function render(){var p=panel();if(!p)return!1;ensureStyle();var b=base(),r=rates(),names=Object.assign({},NAMES),updated=read("acxCurrencyLastUpdated","Not updated yet");extras().forEach(function(x){names[x.code]=x.name||x.code+" Currency"}),Object.keys(r).forEach(function(c){names[c]||(names[c]=c+" Currency")}),names[b]||(names[b]=b+" Currency");var baseList=["KES"].concat(SUPPORTED,extraCodes());baseList.indexOf(b)<0&&baseList.push(b);var opts=baseList.sort().map(function(c){return'<option value="'+esc(c)+'" '+(c===b?"selected":"")+">"+esc(c+" — "+names[c])+"</option>"}).join(""),rows=allowedCodes().filter(function(c){return r[c]>0}).sort().map(function(c){return"<tr><td>"+esc(names[c]||c)+"</td><td><strong>"+esc(c)+'</strong></td><td><input type="number" min="0.00000001" step="any" data-cur-rate="'+esc(c)+'" value="'+esc(r[c])+'" aria-label="Rate for '+esc(c)+'"></td><td>'+esc(updated)+'</td><td><button type="button" class="acx-cur-btn" data-cur-save="'+esc(c)+'">Save</button>'+(isExtra(c)?' <button type="button" class="acx-cur-btn" data-cur-del="'+esc(c)+'">Remove</button>':"")+'</td></tr>'}).join(""),auto=read("acxCurrencyAutoUpdate",!0)!==!1,freq=read("acxCurrencyFrequency","Daily");return mount(p).innerHTML='<div class="acx-cur-wrap"><div class="acx-cur-head"><div style="font-size:28px;color:'+PRIMARY+'">💱</div><div><div class="acx-cur-title">Currencies</div><div class="acx-cur-sub">Company base currency and exchange rates used throughout Acacia Books</div></div></div><div class="acx-cur-top"><div class="acx-cur-field"><label for="acxBaseCurrency">Base Currency *</label><select id="acxBaseCurrency">'+opts+'</select><div class="acx-cur-muted" style="margin-top:6px">Applies to this company only.</div></div><div><label style="font-weight:700;color:#172554"><input type="checkbox" id="acxAutoRates" '+(auto?"checked":"")+'> Auto Update Rates</label><div class="acx-cur-muted" style="margin:5px 0 9px">Automatically refresh configured exchange rates.</div><div class="acx-cur-field"><label for="acxRateFrequency">Update Frequency</label><select id="acxRateFrequency"><option '+(freq==="Daily"?"selected":"")+">Daily</option><option "+(freq==="Weekly"?"selected":"")+">Weekly</option><option "+(freq==="Monthly"?"selected":"")+'>Monthly</option></select></div></div><div><button type="button" class="acx-cur-btn primary" id="acxUpdateRates">↻ Update Rates</button><div class="acx-cur-status" id="acxRateStatus">Last updated: '+esc(updated)+'</div><div class="acx-cur-muted">Rates are stored separately for each company.</div></div></div><div class="acx-cur-head" style="justify-content:space-between;flex-wrap:wrap"><div><strong style="font-size:17px;color:'+PRIMARY+'">Exchange Rates</strong><div class="acx-cur-sub">1 unit of foreign currency = value in '+esc(b)+'.</div></div><span class="acx-cur-muted">'+esc(["USD","EUR","GBP","CNY"].concat(extraCodes()).join(" · "))+'</span></div><div class="acx-cur-card acx-cur-table-wrap"><table class="acx-cur-table"><thead><tr><th>Currency</th><th>Code</th><th>Rate (1 Unit = '+esc(b)+")</th><th>Last Updated</th><th>Actions</th></tr></thead><tbody>"+(rows||'<tr><td colspan="5" class="acx-cur-muted">Rates have not been fetched yet. Press Update Rates.</td></tr>')+'</tbody></table></div><div class="acx-cur-card"><strong style="font-size:15px;color:'+PRIMARY+'">Add Currency</strong><div class="acx-cur-muted" style="margin:4px 0 10px">USD, EUR, GBP and CNY are built in. Add any other currency by its 3-letter code; it then refreshes with the other rates and appears on invoices, bills and the other documents.</div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end"><div class="acx-cur-field" style="width:110px"><label for="acxNewCurCode">Code *</label><input id="acxNewCurCode" maxlength="3" placeholder="UGX" style="text-transform:uppercase"></div><div class="acx-cur-field" style="width:210px"><label for="acxNewCurName">Name (optional)</label><input id="acxNewCurName" placeholder="Ugandan Shilling"></div><div class="acx-cur-field" style="width:210px"><label for="acxNewCurRate">Rate (optional)</label><input id="acxNewCurRate" type="number" min="0.00000001" step="any" placeholder="1 unit = ? '+esc(b)+'"></div><button type="button" class="acx-cur-btn primary" id="acxAddCurrency">+ Add Currency</button></div><div class="acx-cur-status" id="acxAddCurStatus">Leave the rate empty to fetch the live rate.</div></div><div class="acx-cur-help"><strong>How it works</strong><ul><li>Choose the base currency for the selected company.</li><li>Rates for USD, EUR, GBP and CNY refresh automatically from live forex rates (checked when the app opens and every hour while it stays open). You can still type your own rate and press Save; the next automatic refresh replaces it.</li><li>Currencies you add under Add Currency are refreshed on the same schedule and can be removed again with Remove.</li><li>Rates are used by supported Sales, Purchases, Funds, Banking and Reports workflows.</li></ul></div></div>',$("acxBaseCurrency").onchange=function(){var next=this.value,old=base();if(next!==old){var current=rates(),divisor=Number(current[next]);divisor>0||(divisor=1),Object.keys(current).forEach(function(c){current[c]=c===next?1:current[c]/divisor}),current[next]=1,write("appBaseCurrency",next),persistRates(current),write("acxCurrencyLastUpdated",new Date().toLocaleString()),notify(),render()}},$("acxAutoRates").onchange=function(){write("acxCurrencyAutoUpdate",this.checked)},$("acxRateFrequency").onchange=function(){write("acxCurrencyFrequency",this.value)},p.querySelectorAll("[data-cur-save]").forEach(function(btn){btn.onclick=function(){var c=btn.getAttribute("data-cur-save"),input=p.querySelector('[data-cur-rate="'+c+'"]'),value=Number(input&&input.value);if(!(value>0&&isFinite(value)))return alert("Enter a rate greater than zero.");var current=rates();current[c]=value,persistRates(current),write("acxCurrencyLastUpdated",new Date().toLocaleString()),notify(),render()}}),$("acxUpdateRates").onclick=function(){updateRates()},$("acxAddCurrency").onclick=function(){addCurrency()},p.querySelectorAll("[data-cur-del]").forEach(function(btn){btn.onclick=function(){removeCurrency(btn.getAttribute("data-cur-del"))}}),!0}var SEL_IDS=["invoiceCurrency","orderCurrency","bulkInvoiceCurrency","quoteCurrency","creditNoteCurrency","recurringInvoiceCurrency","billCurrency","rbCurrency","bulkBillCurrency","purchaseOrderCurrency","debitCurrency","customerCurrency","supplierCurrency"];function ensureOptions(){extras().forEach(function(x){SEL_IDS.forEach(function(id){var s=$(id);if(s&&s.tagName==="SELECT"&&!Array.prototype.some.call(s.options,function(o){return o.value===x.code})){var o=document.createElement("option");o.value=x.code,o.textContent=x.code+" ("+(x.name||x.code)+")",s.appendChild(o)}})})}function addCurrency(codeArg,nameArg,rateArg){var code=String(codeArg!==void 0?codeArg:($("acxNewCurCode")||{}).value||"").trim().toUpperCase(),name=String(nameArg!==void 0?nameArg:($("acxNewCurName")||{}).value||"").trim(),rateIn=Number(rateArg!==void 0?rateArg:($("acxNewCurRate")||{}).value);function say(m){var st=$("acxAddCurStatus");st&&(st.textContent=m)}if(!/^[A-Z]{3}$/.test(code))return say("Enter a 3-letter currency code, e.g. UGX."),Promise.resolve(!1);if(code==="KES"||code===base()||allowedCodes().indexOf(code)>-1)return say(code+" is already set up."),Promise.resolve(!1);function finish(rate,src){var list=extras();list.push({code:code,name:name||NAMES[code]||code+" Currency"}),write("acxExtraCurrencies",list);var cur=rates();cur[code]=rate,persistRates(cur),write("acxCurrencyLastUpdated",new Date().toLocaleString()),ensureOptions(),notify(),activeTab()&&render(),say(code+" added ("+src+")."),$("acxAddCurStatus")&&($("acxAddCurStatus").textContent=code+" added ("+src+")."); return!0}if(rateIn>0&&isFinite(rateIn))return Promise.resolve(finish(rateIn,"manual rate"));say("Checking "+code+"…");return fetchRates(base()).then(function(live){var v=live[code];if(!(v>0&&isFinite(v)))throw new Error(code+" was not found in the live rate service. Enter a rate manually.");return finish(1/v,"live rate")}).catch(function(err){return say(err&&err.message||"Could not reach the rate service. Enter a rate manually."),!1})}function removeCurrency(code){if(!confirm("Remove "+code+"? Documents already saved in "+code+" keep their rate."))return;write("acxExtraCurrencies",extras().filter(function(i){return i.code!==code}));var cur=rates();delete cur[code],persistRates(cur),notify(),render()}function notify(){try{window.dispatchEvent(new Event("acx-currency-rates-updated"))}catch{}["renderCurrencyAdjustments","renderProfitLoss","renderBalanceSheet","renderBankTable","loadDashboardBanks","renderDashboard"].forEach(function(name){try{typeof window[name]=="function"&&window[name]()}catch{}});try{window.__companySyncKick&&window.__companySyncKick()}catch{}}function fetchRates(b){function norm(d){var o={};Object.keys(d).forEach(function(k){o[k.toUpperCase()]=Number(d[k])});return o}return fetch("https://open.er-api.com/v6/latest/"+encodeURIComponent(b),{cache:"no-store"}).then(function(res){if(!res.ok)throw new Error("Rate service returned "+res.status);return res.json()}).then(function(d){if(!d||d.result!=="success"||!d.rates)throw new Error("no usable rates");return norm(d.rates)}).catch(function(){return fetch("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/"+b.toLowerCase()+".json",{cache:"no-store"}).then(function(res){if(!res.ok)throw new Error("Backup rate service returned "+res.status);return res.json()}).then(function(d){var m=d&&d[b.toLowerCase()];if(!m)throw new Error("The rate services returned no usable rates.");return norm(m)})})}function updateRates(silent){var status=$("acxRateStatus"),btn=$("acxUpdateRates"),b=base();if(silent!==!0){status&&(status.textContent="Fetching latest rates…"),btn&&(btn.disabled=!0)}return fetchRates(b).then(function(live){var current=rates(),count=0;allowedCodes().forEach(function(c){var v=live[c];v>0&&isFinite(v)&&(current[c]=1/v,count++)});if(!count)throw new Error("No matching currencies were returned.");current[b]=1,persistRates(current),write("acxCurrencyLastUpdated",new Date().toLocaleString()),write("acxCurrencyLastFetched",Date.now()),notify(),activeTab()&&render();var s=$("acxRateStatus");s&&(s.textContent="Rates updated successfully · "+count+" currencies")}).catch(function(err){var s=$("acxRateStatus");s&&(s.textContent="Could not update rates: "+(err.message||"Check your connection"));var b2=$("acxUpdateRates");b2&&(b2.disabled=!1)})}var autoBusy=!1;function autoCheck(){if(autoBusy||navigator.onLine===!1||typeof fetch!="function")return;if(read("acxCurrencyAutoUpdate",!0)===!1)return;var r=rates(),missing=allowedCodes().some(function(c){return!(r[c]>0)}),last=Number(read("acxCurrencyLastFetched",0))||0,gap=FREQ_MS[read("acxCurrencyFrequency","Daily")]||FREQ_MS.Daily;if(!missing&&last&&Date.now()-last<gap)return;autoBusy=!0,updateRates(!0).then(function(){autoBusy=!1},function(){autoBusy=!1})}function limitOptions(){try{window.__CURRENCY_OPTIONS__=[base()].concat(allowedCodes())}catch{}}function activeTab(){return!!(panel()&&!panel().classList.contains("hidden")&&getComputedStyle(panel()).display!=="none")}function hookNavigation(){if(typeof window.showTab=="function"&&!window.showTab.__acxCurrencyHook){var original=window.showTab,wrapped=function(tab){var result=original.apply(this,arguments);return tab==="currenciesTab"&&setTimeout(render,0),result};wrapped.__acxCurrencyHook=!0,window.showTab=wrapped}}var lastCompany=null;function boot(){hookNavigation();try{ensureOptions()}catch{}var cid=companyId();lastCompany!==cid?(lastCompany=cid,limitOptions(),autoCheck(),activeTab()&&render()):activeTab()&&!$("acxBaseCurrency")&&render()}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",function(){boot(),setInterval(boot,700),setInterval(autoCheck,36e5)}):(boot(),setInterval(boot,700),setInterval(autoCheck,36e5)),window.acxUpdateCurrencyRates=function(){return updateRates()},window.acxRenderCurrencySettings=render,window.acxAddCurrency=addCurrency,window.acxRemoveCurrency=removeCurrency,window.acxGetRates=function(){return rates()},window.acxBaseCurrency=function(){return base()},window.acxIsConfigured=function(code){code=String(code||"").toUpperCase();return code===base()||allowedCodes().indexOf(code)>-1},window.acxSetRate=function(code,value){code=String(code||"").toUpperCase();value=Number(value);if(!/^[A-Z]{3}$/.test(code)||code===base()||!(value>0&&isFinite(value)))return Promise.resolve(!1);if(allowedCodes().indexOf(code)>-1){var cur=rates();cur[code]=value,persistRates(cur),write("acxCurrencyLastUpdated",new Date().toLocaleString()),notify(),activeTab()&&render();return Promise.resolve(!0)}return addCurrency(code,"",value)}})();
 }catch(e){console.error("[acacia-currency-all:acacia-currency-settings]",e)}
 
 /* ===== acacia-bill-currency.js ===== */
@@ -1473,3 +1473,381 @@ try{
   window.acxPoCurrency = { applySupplier: applySupplier, syncRate: syncRate, restoreForm: restoreForm };
 })();
 }catch(e){console.error("[acacia-currency-all:acacia-po-currency]",e)}
+
+try{
+/* ============================================================
+   acacia-bank-rate: Funds > New bank account
+   Picking the account currency auto-fills the exchange rate from
+   Configuration > Currencies (the single source of truth).
+   ============================================================ */
+(function(){
+  "use strict";
+  if(window.__acxBankRate)return;
+  window.__acxBankRate=true;
+
+  function $(id){return document.getElementById(id)}
+  function base(){try{return window.acxBaseCurrency?window.acxBaseCurrency():"KES"}catch(e){return"KES"}}
+  function rates(){
+    try{return window.acxGetRates?window.acxGetRates():(JSON.parse(localStorage.getItem("exchangeRates")||"{}")||{})}
+    catch(e){return{}}
+  }
+  function configured(code){var r=Number(rates()[code]);return r>0&&isFinite(r)?r:0}
+  function fmt(n){return String(Number(Number(n).toFixed(6)))}
+  function curVal(){var s=$("bankCurrency");return s?String(s.value||"").toUpperCase():""}
+
+  /* app-2.js keeps its own in-memory copy of the rates and convertToKES()
+     prefers it over localStorage, so keep that copy in step with Configuration. */
+  function syncMemory(){
+    try{
+      var mem=(0,eval)("typeof exchangeRates!=='undefined'?exchangeRates:null");
+      if(mem&&typeof mem==="object"){
+        var r=rates();Object.keys(r).forEach(function(k){mem[k]=r[k]});
+      }
+    }catch(e){}
+  }
+
+  /* Configured currencies first, everything else under its own group */
+  function groupOptions(){
+    var s=$("bankCurrency");if(!s)return;
+    var b=base(),r=rates(),have=Object.keys(r),keep=s.value;
+    var all=[].slice.call(s.querySelectorAll("option"));
+    have.forEach(function(c){
+      if(!all.some(function(o){return o.value===c})){
+        var o=document.createElement("option");o.value=c;o.textContent=c;all.push(o);
+      }
+    });
+    var ok=all.filter(function(o){return o.value===b||have.indexOf(o.value)>-1});
+    var rest=all.filter(function(o){return ok.indexOf(o)<0});
+    ok.sort(function(x,y){return x.value===b?-1:y.value===b?1:0});
+    s.innerHTML="";
+    var g1=document.createElement("optgroup");g1.label="Rate set in Configuration";
+    ok.forEach(function(o){g1.appendChild(o)});s.appendChild(g1);
+    if(rest.length){
+      var g2=document.createElement("optgroup");g2.label="No rate yet (enter one below)";
+      rest.forEach(function(o){g2.appendChild(o)});s.appendChild(g2);
+    }
+    if(keep)s.value=keep;
+  }
+
+  function parts(){
+    var inp=$("rateValue");if(!inp)return null;
+    var box=inp.closest("div.bg-white")||inp.parentNode;
+    var btn=[].slice.call(box.querySelectorAll("button")).filter(function(x){
+      return /saveRates/.test(x.getAttribute("onclick")||"")
+    })[0];
+    return{inp:inp,sel:$("rateCurrency"),box:box,title:box.querySelector("h3"),btn:btn};
+  }
+
+  function ensureUI(){
+    var p=parts();if(!p||!p.sel)return null;
+    if(!p.inp.__acx){
+      p.inp.__acx=true;
+      p.inp.setAttribute("step","any");
+      p.inp.addEventListener("input",function(){p.inp.dataset.edited="1"});
+      var hint=document.createElement("p");
+      hint.id="acxBankRateHint";hint.className="text-sm text-gray-500 mb-3";
+      var row=p.inp.parentNode;row.parentNode.insertBefore(hint,row.nextSibling);
+      p.sel.disabled=true;p.sel.title="Follows the Currency chosen above";
+      if(p.btn)p.btn.textContent="Update rate in Configuration";
+    }
+    return p;
+  }
+
+  function sync(force){
+    var p=ensureUI();if(!p)return;
+    var code=curVal(),b=base(),hint=$("acxBankRateHint");
+    if(p.title)p.title.textContent="Exchange Rate (Base: "+b+")";
+    p.inp.placeholder="Rate to "+b;
+    if(code&&p.sel.value!==code)p.sel.value=code;
+    var changed=p.inp.dataset.code!==code;
+    if(!code){
+      p.inp.value="";p.inp.readOnly=true;if(p.btn)p.btn.disabled=true;
+      if(hint)hint.textContent="Choose a currency to see its rate.";
+    }else if(code===b){
+      p.inp.value="1";p.inp.readOnly=true;if(p.btn)p.btn.disabled=true;
+      if(hint)hint.textContent=code+" is your base currency, so the rate is always 1.";
+    }else{
+      var r=configured(code);
+      p.inp.readOnly=false;if(p.btn)p.btn.disabled=false;
+      if(r){
+        if(force||changed||!p.inp.dataset.edited){p.inp.value=fmt(r);p.inp.dataset.edited=""}
+        if(hint)hint.textContent="Auto-filled from Configuration > Currencies: 1 "+code+" = "+fmt(r)+" "+b+". Change it and press Update to change it there too.";
+      }else{
+        if(force||changed){p.inp.value="";p.inp.dataset.edited=""}
+        if(hint)hint.textContent="No rate for "+code+" in Configuration > Currencies yet. Enter one: it is saved there when you add the account.";
+      }
+    }
+    p.inp.dataset.code=code;
+  }
+
+  /* Save/Update rate button -> Configuration, not a private copy */
+  function saveRates(){
+    var code=curVal(),b=base(),p=parts(),v=p?parseFloat(p.inp.value):NaN;
+    if(!code)return alert("Please select a currency.");
+    if(code===b)return alert(code+" is the base currency; its rate is always 1.");
+    if(!(v>0&&isFinite(v)))return alert("Please enter a valid rate.");
+    if(!window.acxSetRate)return alert("Currency settings are still loading. Try again in a moment.");
+    window.acxSetRate(code,v).then(function(ok){
+      if(!ok)return alert("Could not save the rate for "+code+".");
+      syncMemory();
+      try{typeof renderBankChart==="function"&&renderBankChart();typeof updateBankSummary==="function"&&updateBankSummary()}catch(e){}
+      p.inp.dataset.edited="";sync(true);
+      alert("Exchange rate saved in Configuration: 1 "+code+" = "+fmt(v)+" "+b);
+    });
+  }
+
+  function bankList(){try{return JSON.parse(localStorage.getItem("banks")||"[]")||[]}catch(e){return[]}}
+
+  function wrapAddBank(){
+    var orig=window.addBank;
+    if(typeof orig!=="function"||orig.__acxRate)return;
+    var wrapped=function(){
+      var code=curVal(),b=base(),p=parts(),v=p?parseFloat(p.inp.value):NaN;
+      var before=bankList().length;
+      /* make sure the rate typed/auto-filled here exists in Configuration first,
+         so the original "No exchange rate saved" prompt never fires */
+      if(code&&code!==b&&v>0&&Math.abs(v-configured(code))>1e-9&&window.acxSetRate)window.acxSetRate(code,v);
+      syncMemory();
+      var res=orig.apply(this,arguments);
+      try{
+        var list=bankList();
+        if(list.length>before){
+          var rate=code===b?1:(configured(code)||(v>0?v:0));
+          var nb=list[list.length-1];
+          if(rate>0){
+            nb.exchangeRate=rate;nb.rateBase=b;
+            localStorage.setItem("banks",JSON.stringify(list));
+            try{var mem=(0,eval)("banks");if(mem&&mem.length){mem[mem.length-1].exchangeRate=rate;mem[mem.length-1].rateBase=b}}catch(e){}
+          }
+        }
+      }catch(e){}
+      setTimeout(function(){var q=parts();if(q)q.inp.dataset.edited="";groupOptions();sync(true)},0);
+      return res;
+    };
+    wrapped.__acxRate=true;window.addBank=wrapped;
+  }
+
+  function wire(){
+    if(!$("bankCurrency")||!$("rateValue"))return false;
+    if(window.saveRates!==saveRates)window.saveRates=saveRates;
+    wrapAddBank();
+    groupOptions();
+    sync(false);
+    return true;
+  }
+
+  document.addEventListener("change",function(e){
+    if(e.target&&e.target.id==="bankCurrency"){var p=parts();if(p)p.inp.dataset.edited="";sync(true)}
+  });
+  window.addEventListener("acx-currency-rates-updated",function(){
+    syncMemory();groupOptions();sync(false);
+  });
+
+  /* keep the form in step when it is opened / cancelled */
+  function observe(){
+    var f=$("bankFormSection");
+    if(!f||f.__acxObs)return;f.__acxObs=true;
+    new MutationObserver(function(){
+      if(!f.classList.contains("hidden")){groupOptions();sync(true)}
+    }).observe(f,{attributes:true,attributeFilter:["class"]});
+  }
+
+  function start(){
+    var n=0;
+    (function again(){
+      var ok=wire();observe();
+      if(!ok||++n<10)setTimeout(again,ok?1500:500);
+    })();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+})();
+}catch(e){console.error("[acacia-currency-all:acacia-bank-rate]",e)}
+
+/* ===== acacia-payment-bank-rate.js ===== */
+try{
+/* Acacia Books - Record Payment: when the selected bank is in a different currency, fill the exchange rate automatically.
+   Covers Invoice, Bulk Invoice, Bill / Recurring Bill (generated bills), Bulk Bill and Recurring Invoice payment screens.
+   Rate = how many base-currency units 1 unit of the BANK's currency is worth, taken from Configuration > Currencies rates.
+   A rate the user types by hand is never overwritten. Foreign-currency bills keep their own bill-currency rate logic. */
+(function(){
+  "use strict";
+  if(window.__acxPayBankRate)return;window.__acxPayBankRate=true;
+  var $=function(id){return document.getElementById(id)};
+  var num=function(v){var n=parseFloat(v);return isFinite(n)?n:0};
+  var up=function(v){v=String(v==null?"":v).trim().toUpperCase();return v==="KSH"||v==="KSHS"?"KES":v};
+  function base(){try{return up(window.__getBaseCurrencyEarly?window.__getBaseCurrencyEarly():"KES")||"KES"}catch(e){return"KES"}}
+  function dp(){try{return window.__getDecimalPlaces?window.__getDecimalPlaces():2}catch(e){return 2}}
+  function fm(v){return num(v).toLocaleString("en-US",{minimumFractionDigits:dp(),maximumFractionDigits:dp()})}
+  function lsList(k){try{var l=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(l)?l:[]}catch(e){return[]}}
+  function cfgRate(cur){
+    cur=up(cur);var b=base();
+    if(!cur||cur===b)return 1;
+    try{
+      var er=JSON.parse(localStorage.getItem("exchangeRates")||"{}")||{};
+      var a=Number(er[cur]),c=Number(er[b])||1;
+      if(a>0)return Math.round(a/c*1e6)/1e6;
+    }catch(e){}
+    try{
+      if(typeof window.acxKesPer==="function"){
+        var k=Number(window.acxKesPer(cur)),kb=b==="KES"?1:Number(window.acxKesPer(b));
+        if(k>0&&kb>0)return Math.round(k/kb*1e6)/1e6;
+      }
+    }catch(e){}
+    return 0;
+  }
+  function rStr(r){return String(Math.round(r*1e6)/1e6)}
+
+  var MODALS=[
+    {bank:"invoicePaymentBank",rate:"invoicePaymentExchangeRate",amt:"invoicePaymentAmount",kind:"invoice",verb:"receive"},
+    {bank:"bulkInvoicePaymentBank",rate:"bulkInvoicePaymentExchangeRate",amt:"bulkInvoicePaymentAmount",kind:"invoice",verb:"receive"},
+    {bank:"paymentBankSelect",rate:"paymentExchangeRate",amt:"paymentAmountInput",kind:"bill",verb:"pay out"},
+    {bank:"bulkPaymentBankSelect",rate:"bulkPaymentExchangeRate",amt:"bulkPaymentAmountInput",kind:"bill",verb:"pay out"}
+  ];
+  function byBank(id){for(var i=0;i<MODALS.length;i++)if(MODALS[i].bank===id)return MODALS[i];return null}
+  function byRate(id){for(var i=0;i<MODALS.length;i++)if(MODALS[i].rate===id)return MODALS[i];return null}
+  function byAmt(id){for(var i=0;i<MODALS.length;i++)if(MODALS[i].amt===id)return MODALS[i];return null}
+
+  function bankOf(sel){
+    var i=parseInt(sel.value,10);if(isNaN(i))return null;
+    return lsList("banks")[i]||null;
+  }
+  /* the bill behind a Bill / Bulk Bill payment screen (found from the screen's title) */
+  function billOf(sel){
+    try{
+      var h=sel.parentNode&&sel.parentNode.querySelector("h3");
+      var m=h&&/for\s+(?:Bulk\s+)?(?:Invoice|Bill)\s+(.+)$/i.exec(h.textContent.trim());
+      if(!m)return null;var no=m[1].trim();
+      var all=lsList("bills").concat(lsList("bulkBills"));
+      for(var i=0;i<all.length;i++){var b=all[i];if(b&&String(b.billNumber||b.number||b.billNo||"")===no)return b}
+    }catch(e){}
+    return null;
+  }
+  function foreignBill(b){return !!b&&up(b.currency)&&up(b.currency)!==base()&&num(b.currencyRate)>0}
+
+  function hintEl(rate){
+    var h=$("acx-fxhint-"+rate.id);
+    if(!h){h=document.createElement("div");h.id="acx-fxhint-"+rate.id;h.style.cssText="font-size:12px;color:#1e3a8a;margin:-4px 0 8px;line-height:1.4";rate.parentNode.insertBefore(h,rate.nextSibling)}
+    return h;
+  }
+  function labelEl(rate){var l=rate.previousElementSibling;return l&&l.tagName==="LABEL"?l:null}
+
+  function apply(m,sel,fromChange){
+    var rate=$(m.rate);if(!rate)return;
+    var bank=bankOf(sel),b=base(),lab=labelEl(rate),hint=hintEl(rate);
+    if(lab&&lab.dataset.acxOrig===undefined)lab.dataset.acxOrig=lab.textContent;
+    if(!bank){hint.textContent="";if(lab&&lab.dataset.acxOrig!==undefined)lab.textContent=lab.dataset.acxOrig;return}
+    var cur=up(bank.currency)||b;
+    if(m.kind==="bill"&&foreignBill(billOf(sel))){hint.textContent="";return}   /* foreign bills use the bill-currency rate */
+    var foreign=cur!==b,r=cfgRate(cur);
+    if(lab)lab.textContent=foreign?"Exchange Rate (1 "+cur+" = ? "+b+"):":lab.dataset.acxOrig;
+    if(fromChange)delete rate.dataset.acxUser;   /* choosing another bank resets to that bank's rate */
+    if(!rate.dataset.acxUser){
+      if(!foreign)rate.value="1";
+      else if(r>0)rate.value=rStr(r);
+    }
+    var used=num(rate.value);
+    if(foreign){
+      if(!(r>0)&&!rate.dataset.acxUser)hint.textContent="⚠ No "+cur+" rate in Configuration. Enter the rate for "+cur+" to "+b+" manually.";
+      else{
+        var a=num(($(m.amt)||{}).value);
+        hint.textContent=(bank.name||"Bank")+" is a "+cur+" account. 1 "+cur+" = "+rStr(used)+" "+b+(used>0&&a>0?". It will "+m.verb+" about "+fm(a/used)+" "+cur+".":".");
+      }
+    }else hint.textContent="";
+  }
+
+  document.addEventListener("change",function(e){
+    var t=e.target;if(!t||!t.id)return;
+    var m=byBank(t.id);if(m){apply(m,t,true);return}
+    if(t.id==="erpRpBank")recurApply(true);
+  },true);
+  document.addEventListener("input",function(e){
+    var t=e.target;if(!t||!t.id)return;
+    var m=byRate(t.id);
+    if(m){if(e.isTrusted)t.dataset.acxUser="1";var s=$(m.bank);if(s)apply(m,s,false);return}
+    m=byAmt(t.id);if(m){var s2=$(m.bank);if(s2)apply(m,s2,false);return}
+    if(t.id==="erpRpRate"){if(e.isTrusted)t.dataset.acxUser="1";recurApply(false)}
+    if(t.id==="erpRpAmount")recurApply(false);
+  },true);
+
+  /* ---------- Recurring Invoice payment screen (has no rate field of its own, so one is added) ---------- */
+  function recInvoice(){
+    var no=($("erpRpInvNo")||{}).textContent;if(!no)return null;no=no.trim();
+    var l=lsList("recurringInvoices");
+    for(var i=0;i<l.length;i++){var x=l[i];if(x&&String(x.number||x.invoiceNumber)===no)return x}
+    return null;
+  }
+  function recBank(){
+    var s=$("erpRpBank");if(!s||!s.value)return null;
+    var l=lsList("banks");
+    for(var i=0;i<l.length;i++){if(String(l[i].id||l[i].name)===String(s.value))return{b:l[i],i:i}}
+    return null;
+  }
+  function recurEnsure(){
+    var s=$("erpRpBank");if(!s||$("erpRpRateBox"))return;
+    var box=document.createElement("div");box.id="erpRpRateBox";box.style.display="none";
+    box.innerHTML='<label class="block text-sm font-semibold mb-1" id="erpRpRateLabel">Exchange Rate</label>'+
+      '<input id="erpRpRate" type="number" step="0.0001" min="0.0001" value="1" class="border p-2 rounded w-full mb-1" />'+
+      '<div id="erpRpRateHint" style="font-size:12px;color:#1e3a8a;margin-bottom:12px;line-height:1.4"></div>';
+    s.parentNode.insertBefore(box,s.nextSibling);
+  }
+  function recurApply(fromChange){
+    recurEnsure();
+    var box=$("erpRpRateBox"),rate=$("erpRpRate"),hint=$("erpRpRateHint"),lab=$("erpRpRateLabel");
+    if(!box||!rate)return;
+    var bk=recBank(),inv=recInvoice(),b=base();
+    if(!bk||!inv){box.style.display="none";rate.value="1";return}
+    var dc=up(inv.currency)||b,bc=up(bk.b.currency)||b;
+    if(dc===bc){box.style.display="none";rate.value="1";delete rate.dataset.acxUser;return}
+    box.style.display="";
+    lab.textContent="Exchange Rate (1 "+dc+" = ? "+bc+")";
+    if(fromChange)delete rate.dataset.acxUser;
+    var dR=cfgRate(dc),bR=cfgRate(bc),def=(dR>0&&bR>0)?dR/bR:0;
+    if(!rate.dataset.acxUser&&def>0)rate.value=rStr(def);
+    var used=num(rate.value),a=num(($("erpRpAmount")||{}).value);
+    hint.textContent=(def>0||rate.dataset.acxUser)
+      ?(bk.b.name||"Bank")+" is a "+bc+" account but this invoice is in "+dc+". "+(used>0&&a>0?fm(a)+" "+dc+" will be received as about "+fm(a*used)+" "+bc+".":"")
+      :"⚠ No Configuration rate for "+dc+" or "+bc+". Enter the rate manually.";
+  }
+  /* the original save adds the typed amount to the bank unchanged; correct it to the bank's own currency afterwards */
+  document.addEventListener("click",function(e){
+    var t=e.target;if(!t||t.id!=="erpRpSave")return;
+    var bk=recBank(),inv=recInvoice(),rate=$("erpRpRate");if(!bk||!inv||!rate)return;
+    var b=base(),dc=up(inv.currency)||b,bc=up(bk.b.currency)||b;if(dc===bc)return;
+    var r=num(rate.value);if(!(r>0))return;
+    var amount=num(($("erpRpAmount")||{}).value);if(!(amount>0))return;
+    var before=num(bk.b.balance),nPay=lsList("recurringPayments").length,idx=bk.i;
+    setTimeout(function(){
+      try{
+        if(lsList("recurringPayments").length<=nPay)return;   /* validation stopped the save */
+        var banks=lsList("banks"),bank=banks[idx];if(!bank)return;
+        var received=Math.round(amount*r*100)/100;
+        bank.balance=Math.round((before+received)*100)/100;
+        localStorage.setItem("banks",JSON.stringify(banks));
+        ["recurringPayments","customerPayments"].forEach(function(k){
+          var l=lsList(k);if(!l.length)return;var p=l[l.length-1];
+          p.exchangeRate=r;p.bankCurrency=bc;p.bankAmount=received;p.invoiceCurrency=dc;
+          localStorage.setItem(k,JSON.stringify(l));
+        });
+        ["renderBankList","loadBanks","renderRecurringInvoices"].forEach(function(fn){try{typeof window[fn]==="function"&&window[fn]()}catch(x){}});
+      }catch(x){console.warn("[payment-bank-rate] recurring",x)}
+    },0);
+  },true);
+
+  /* ---------- notice screens as they open ---------- */
+  var queued=false;
+  function scan(){
+    queued=false;
+    MODALS.forEach(function(m){
+      var s=$(m.bank);if(s&&!s.dataset.acxFx){s.dataset.acxFx="1";apply(m,s,false)}
+    });
+    if($("erpRpBank")){recurEnsure();var md=$("erpRecurringPayModal");if(md&&!md.classList.contains("hidden")){if(!md.dataset.acxShown){md.dataset.acxShown="1";var r=$("erpRpRate");if(r)delete r.dataset.acxUser;recurApply(false)}}else if(md)delete md.dataset.acxShown}
+  }
+  function schedule(){if(queued)return;queued=true;(window.requestAnimationFrame||setTimeout)(scan)}
+  function start(){
+    new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+    scan();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+  window.acxPayBankRate={refresh:scan,rateFor:cfgRate};
+})();
+}catch(e){console.error("[acacia-currency-all:acacia-payment-bank-rate]",e)}
