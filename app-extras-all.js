@@ -623,3 +623,79 @@ try{
 })();
 
 }catch(e){console.warn("[report filters]",e)}
+
+
+try {
+/* ACACIA GLOBAL REPORT FILTER STANDARDIZATION — P&L layout across every report panel */
+(function () {
+  "use strict";
+  if (window.__acxAllReportFiltersV2) return;
+  window.__acxAllReportFiltersV2 = true;
+
+  var CSS = `
+  .report-view .acx-rpt-filter-wrap{display:flex;flex-direction:column;gap:12px;margin:0 0 16px;padding:0}
+  .report-view .acx-rpt-filter-block{margin:0 0 12px}
+  .report-view .acx-rpt-filter-label{display:block;font-weight:600;color:#1f2937;margin:0 0 5px;font-size:14px}
+  .report-view input[type=date].acx-rpt-date,.report-view input[type=month].acx-rpt-month{box-sizing:border-box;border:1px solid #d1d5db;border-radius:5px;padding:6px 9px;min-height:34px;background:#fff;color:#111827;font-size:14px;max-width:100%}
+  .report-view input[type=date].acx-rpt-date{width:calc(50% - 5px);min-width:145px}
+  .report-view input[type=month].acx-rpt-month{display:block;width:100%;max-width:100%;margin-top:4px}
+  .report-view .acx-rpt-date-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .report-view button.acx-rpt-clear{background:#6b7280!important;color:#fff!important;border:0!important;border-radius:5px!important;padding:6px 10px!important;cursor:pointer}
+  .report-view button.acx-rpt-apply{background:#1e3a8a!important;color:#fff!important;border:0!important;border-radius:5px!important;padding:6px 12px!important;cursor:pointer}
+  .report-view button.acx-rpt-export{background:#1e3a8a!important;color:#fff!important;border:0!important;border-radius:5px!important;padding:6px 10px!important;cursor:pointer}
+  .report-view button.acx-rpt-clear:hover,.report-view button.acx-rpt-apply:hover,.report-view button.acx-rpt-export:hover{filter:brightness(1.12)}
+  @media(max-width:640px){.report-view input[type=date].acx-rpt-date{width:100%;min-width:0}.report-view .acx-rpt-date-row{align-items:stretch}}
+  `;
+  function addCss(){ if(document.getElementById('acx-all-report-filter-css'))return;var st=document.createElement('style');st.id='acx-all-report-filter-css';st.textContent=CSS;document.head.appendChild(st); }
+  function pad(n){return n<10?'0'+n:''+n;}
+  function monthBounds(v){var m=/^(\d{4})-(\d{2})$/.exec(v||'');if(!m)return null;var y=+m[1],mo=+m[2];return {from:y+'-'+pad(mo)+'-01',to:y+'-'+pad(mo)+'-'+pad(new Date(y,mo,0).getDate())};}
+  function monthFor(a,b){var m=/^(\d{4})-(\d{2})-01$/.exec(a||'');if(!m)return '';var r=monthBounds(m[1]+'-'+m[2]);return r&&r.to===b?m[1]+'-'+m[2]:'';}
+  function fire(el){try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}}
+  function applyButton(panel){var bs=[].slice.call(panel.querySelectorAll('button'));return bs.find(function(b){return /apply|refresh|filter|generate|run report/i.test((b.textContent||'').trim());})||null;}
+  function hasClear(panel){return [].some.call(panel.querySelectorAll('button'),function(b){return /clear\s*(filter)?|reset\s*(filter)?/i.test((b.textContent||'').trim());});}
+  function styleButtons(panel){[].forEach.call(panel.querySelectorAll('button'),function(b){var t=(b.textContent||'').trim().toLowerCase();if(/apply|refresh|filter|generate|run report/.test(t)){b.classList.add('acx-rpt-apply');}else if(/export|csv|excel|download/.test(t)){b.classList.add('acx-rpt-export');}});}
+  function normalize(panel){
+    if(!panel||panel.id==='pnlReport')return;
+    var dates=[].slice.call(panel.querySelectorAll('input[type="date"]')).filter(function(e){return !e.disabled;});
+    var months=[].slice.call(panel.querySelectorAll('input[type="month"]')).filter(function(e){return !e.disabled;});
+    dates.forEach(function(e){e.classList.add('acx-rpt-date');});
+    months.forEach(function(e){e.classList.add('acx-rpt-month');});
+    styleButtons(panel);
+    if(dates.length<2)return;
+    var from=dates[0],to=dates[1];
+    var month=months[0];
+    if(!month){
+      var block=document.createElement('div');block.className='acx-rpt-filter-block acx-rpt-generated-month';
+      var lab=document.createElement('label');lab.className='acx-rpt-filter-label';lab.textContent='Step 1: Filter by Month';
+      month=document.createElement('input');month.type='month';month.className='acx-rpt-month';month.setAttribute('aria-label','Filter by Month');
+      block.appendChild(lab);block.appendChild(month);months.push(month);
+      var anchor=from.closest('.flex')||from.parentElement||panel;
+      anchor.parentNode.insertBefore(block,anchor);
+    }
+    if(!month.dataset.acxBound){
+      month.dataset.acxBound='1';month.value=monthFor(from.value,to.value);
+      month.addEventListener('change',function(){var r=monthBounds(month.value);if(!r)return;from.value=r.from;to.value=r.to;fire(from);fire(to);var a=applyButton(panel);if(a)a.click();});
+      [from,to].forEach(function(el){el.addEventListener('change',function(){month.value=monthFor(from.value,to.value);});});
+    }
+    if(!hasClear(panel)){
+      var clear=document.createElement('button');clear.type='button';clear.className='acx-rpt-clear';clear.textContent='🧹 Clear Filter';
+      clear.addEventListener('click',function(){
+        dates.forEach(function(el){el.value='';fire(el);});
+        months.forEach(function(el){el.value='';});
+        var a=applyButton(panel);if(a)a.click();
+      });
+      var a=applyButton(panel);
+      if(a&&a.parentElement)a.parentElement.insertBefore(clear,a);
+      else panel.insertBefore(clear,panel.firstChild);
+    } else {
+      [].forEach.call(panel.querySelectorAll('button'),function(b){if(/clear\s*(filter)?|reset\s*(filter)?/i.test((b.textContent||'').trim()))b.classList.add('acx-rpt-clear');});
+    }
+    var apply=applyButton(panel);if(apply)apply.classList.add('acx-rpt-apply');
+    styleButtons(panel);
+  }
+  function scan(root){addCss();var scope=root&&root.querySelectorAll?root:document;if(root&&root.matches&&root.matches('.report-view'))normalize(root);[].forEach.call(scope.querySelectorAll('.report-view'),normalize);}
+  function start(){scan(document);var observer=new MutationObserver(function(ms){ms.forEach(function(m){[].forEach.call(m.addedNodes,function(n){if(n.nodeType===1)scan(n);});});});observer.observe(document.body,{childList:true,subtree:true});}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+  window.addEventListener('load',function(){scan(document);});
+})();
+} catch(e) { console.warn('[acacia-global-report-filters]',e); }
