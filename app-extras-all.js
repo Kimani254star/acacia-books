@@ -699,3 +699,179 @@ try {
   window.addEventListener('load',function(){scan(document);});
 })();
 } catch(e) { console.warn('[acacia-global-report-filters]',e); }
+/* Acacia Books — Account Transactions report in Custom Reports */
+(function () {
+  'use strict';
+  if (window.__acxAccountTransactionsReport) return;
+  window.__acxAccountTransactionsReport = true;
+
+  var REPORT_ID = 'acxAccountTransactions';
+  var REPORT_TITLE = 'Account Transactions';
+  var PANEL_ID = 'acxAccountTransactionsPanel';
+  var state = { from: '', to: '', account: '', source: '', search: '', includeChildren: true, rows: [], accounts: [] };
+
+  function read(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? fallback : v; }
+    catch (_) { return fallback; }
+  }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function num(v) { var n = parseFloat(String(v == null ? 0 : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; }
+  function fmt(v) {
+    try { return typeof window.__fmtBase === 'function' ? window.__fmtBase(v) : num(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    catch (_) { return num(v).toFixed(2); }
+  }
+  function accounts() { var a = read('chartOfAccounts', []); return Array.isArray(a) ? a.filter(Boolean) : []; }
+  function descendants(list, index) {
+    var found = [index], changed = true;
+    while (changed) {
+      changed = false;
+      list.forEach(function (a, i) {
+        if (!a || found.indexOf(i) >= 0) return;
+        var parent = list[found[found.length - 1]];
+        var match = found.some(function (p) {
+          var pa = list[p];
+          return (pa && pa.code != null && String(a.parentCode || '') === String(pa.code)) ||
+            (!a.parentCode && pa && a.parentName && String(a.parentName) === String(pa.name));
+        });
+        if (match) { found.push(i); changed = true; }
+      });
+    }
+    return found;
+  }
+  function panel() {
+    var p = document.getElementById(PANEL_ID);
+    if (p) return p;
+    var first = document.querySelector('.report-view');
+    if (!first || !first.parentNode) return null;
+    p = document.createElement('div'); p.id = PANEL_ID; p.className = 'report-view hidden p-4';
+    first.parentNode.appendChild(p); return p;
+  }
+  function injectSidebar() {
+    var list = document.querySelector('.reports-sidebar-list');
+    var ul = list && list.querySelector('ul.rep-cat-children[data-cat="cat_customReports"]');
+    if (!ul) return false;
+    if (!ul.querySelector('[data-acx-account-transactions]')) {
+      var li = document.createElement('li');
+      li.setAttribute('data-acx-account-transactions', '1');
+      li.setAttribute('onclick', "showReport('" + REPORT_ID + "', this)");
+      li.textContent = '📒 ' + REPORT_TITLE;
+      var builder = Array.prototype.find.call(ul.children, function (x) { return /Build a Custom Report/i.test(x.textContent || ''); });
+      ul.insertBefore(li, builder || null);
+    }
+    var head = list.querySelector('li.rep-cat-header[data-cat="cat_customReports"] .rep-cat-count');
+    if (head) { var countText = '(' + ul.querySelectorAll('li').length + ')'; if (head.textContent !== countText) head.textContent = countText; }
+    return true;
+  }
+  function selectedIndexes(list) {
+    if (!state.account) return list.map(function (_, i) { return i; });
+    var i = list.findIndex(function (a) { return String(a.code != null && a.code !== '' ? a.code : a.name) === state.account; });
+    if (i < 0) return [];
+    return state.includeChildren ? descendants(list, i) : [i];
+  }
+  function collect() {
+    var list = accounts(), indexes = selectedIndexes(list), ledger;
+    try { ledger = typeof window.getCOAHistoryLedger === 'function' ? window.getCOAHistoryLedger() : null; }
+    catch (e) { console.warn('[account-transactions] ledger unavailable', e); }
+    if (!ledger || typeof ledger.history !== 'function') return { error: 'The account ledger is not available yet. Please refresh the page and try again.' };
+    var per = [], sourceSet = Object.create(null);
+    indexes.forEach(function (i) {
+      var a = list[i], h;
+      try { h = ledger.history(a); } catch (_) { h = null; }
+      if (!h) return;
+      var lines = Array.isArray(h.lines) ? h.lines.slice() : [], balance = num(h.opening), all = [];
+      lines.sort(function (x, y) { return String(x.date || '').localeCompare(String(y.date || '')); });
+      lines.forEach(function (l, n) {
+        balance += num(l.delta);
+        var c = Object.assign({}, l, { account: a.name || '', code: a.code || '', dn: !!h.dn, running: balance, order: n });
+        all.push(c); sourceSet[c.src || 'Entry'] = true;
+      });
+      per.push({ account: a, opening: num(h.opening), dn: !!h.dn, lines: all });
+    });
+    return { per: per, sources: Object.keys(sourceSet).sort() };
+  }
+  function side(balance, dn) {
+    var debit = dn ? balance >= 0 : balance < 0;
+    return fmt(Math.abs(balance)) + (debit ? ' Dr' : ' Cr');
+  }
+  function compute(data) {
+    var from = state.from, to = state.to, q = String(state.search || '').toLowerCase().trim();
+    var visible = [], openingDr = 0, openingCr = 0, closingDr = 0, closingCr = 0, debit = 0, credit = 0;
+    data.per.forEach(function (p) {
+      var bf = p.opening, end = p.opening;
+      p.lines.forEach(function (l) { if (!from || String(l.date || '') < from) bf += num(l.delta); if (!to || String(l.date || '') <= to) end += num(l.delta); });
+      var bfDebit = p.dn ? bf >= 0 : bf < 0, endDebit = p.dn ? end >= 0 : end < 0;
+      if (bfDebit) openingDr += Math.abs(bf); else openingCr += Math.abs(bf);
+      if (endDebit) closingDr += Math.abs(end); else closingCr += Math.abs(end);
+      p.lines.forEach(function (l) {
+        var d = String(l.date || '');
+        if (from && d < from || to && d > to) return;
+        if (state.source && l.src !== state.source) return;
+        if (q && [l.account, l.code, l.src, l.ref, l.desc, l.party].join(' ').toLowerCase().indexOf(q) < 0) return;
+        visible.push(l); debit += num(l.dr); credit += num(l.cr);
+      });
+    });
+    visible.sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')) || String(a.account).localeCompare(String(b.account)) || a.order - b.order; });
+    return { visible: visible, openingDr: openingDr, openingCr: openingCr, closingDr: closingDr, closingCr: closingCr, debit: debit, credit: credit };
+  }
+  function csv(data) {
+    var rows = [['Date', 'Account Code', 'Account Name', 'Source', 'Reference', 'Description', 'Party', 'Debit', 'Credit', 'Running Balance']];
+    data.visible.forEach(function (l) { rows.push([l.date, l.code, l.account, l.src, l.ref, l.desc, l.party, l.dr || '', l.cr || '', side(l.running, l.dn)]); });
+    var body = '\uFEFF' + rows.map(function (r) { return r.map(function (v) { var s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'account_transactions.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function render() {
+    var p = panel(); if (!p) return;
+    var list = accounts(), data = collect();
+    var selected = state.account;
+    p.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h2 class="text-lg font-bold text-blue-900">📒 Account Transactions</h2><p class="text-sm text-gray-500">Review ledger entries by selecting an account from your Chart of Accounts.</p></div><div class="flex gap-2"><button type="button" data-at="refresh" class="bg-blue-900 text-white px-3 py-2 rounded text-sm">Refresh</button><button type="button" data-at="csv" class="border px-3 py-2 rounded text-sm bg-white">Export CSV</button><button type="button" data-at="print" class="border px-3 py-2 rounded text-sm bg-white">Print</button></div></div>' +
+      '<div class="bg-gray-50 border rounded-lg p-3 mb-3"><div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3 items-end">' +
+      '<label class="block text-xs font-semibold text-gray-600">Chart of Account<select id="atAccount" class="block w-full mt-1 border rounded p-2 text-sm bg-white"><option value="">All accounts</option>' + list.map(function (a) { var v = String(a.code != null && a.code !== '' ? a.code : a.name); return '<option value="' + esc(v) + '"' + (v === selected ? ' selected' : '') + '>' + esc((a.code ? a.code + ' — ' : '') + a.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="block text-xs font-semibold text-gray-600">From date<input id="atFrom" type="date" value="' + esc(state.from) + '" class="block w-full mt-1 border rounded p-2 text-sm bg-white"></label>' +
+      '<label class="block text-xs font-semibold text-gray-600">To date<input id="atTo" type="date" value="' + esc(state.to) + '" class="block w-full mt-1 border rounded p-2 text-sm bg-white"></label>' +
+      '<label class="block text-xs font-semibold text-gray-600">Transaction source<select id="atSource" class="block w-full mt-1 border rounded p-2 text-sm bg-white"><option value="">All sources</option>' + (data.sources || []).map(function (s) { return '<option value="' + esc(s) + '"' + (s === state.source ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="block text-xs font-semibold text-gray-600">Search<input id="atSearch" type="search" placeholder="Reference, description, party…" value="' + esc(state.search) + '" class="block w-full mt-1 border rounded p-2 text-sm bg-white"></label></div>' +
+      '<label class="inline-flex items-center gap-2 mt-3 text-sm text-gray-700"><input id="atChildren" type="checkbox"' + (state.includeChildren ? ' checked' : '') + '> Include sub-accounts when an account is selected</label></div>';
+    if (data.error) { p.innerHTML += '<div class="border border-amber-300 bg-amber-50 text-amber-800 rounded p-3">' + esc(data.error) + '</div>'; return; }
+    var result = compute(data);
+    p.innerHTML += '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-3 text-sm">' +
+      [['Opening Dr', result.openingDr], ['Opening Cr', result.openingCr], ['Total Debit', result.debit], ['Total Credit', result.credit], ['Closing Dr', result.closingDr], ['Closing Cr', result.closingCr]].map(function (x) { return '<div class="border rounded bg-white p-3"><div class="text-xs text-gray-500">' + x[0] + '</div><div class="font-bold mt-1">' + fmt(x[1]) + '</div></div>'; }).join('') + '</div>' +
+      '<div class="overflow-x-auto border rounded bg-white"><table id="atTable" class="w-full text-sm"><thead class="bg-gray-100"><tr>' + ['Date', 'Account', 'Source', 'Reference', 'Description / Party', 'Debit', 'Credit', 'Running Balance'].map(function (h) { return '<th class="border-b px-3 py-2 text-left whitespace-nowrap">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (result.visible.length ? result.visible.map(function (l) { return '<tr><td class="border-b px-3 py-2 whitespace-nowrap">' + esc(l.date || '—') + '</td><td class="border-b px-3 py-2">' + esc((l.code ? l.code + ' — ' : '') + l.account) + '</td><td class="border-b px-3 py-2">' + esc(l.src || '—') + '</td><td class="border-b px-3 py-2">' + esc(l.ref || '—') + '</td><td class="border-b px-3 py-2">' + esc(l.desc || '—') + (l.party ? '<div class="text-xs text-gray-500">' + esc(l.party) + '</div>' : '') + '</td><td class="border-b px-3 py-2 text-right">' + (num(l.dr) ? fmt(l.dr) : '') + '</td><td class="border-b px-3 py-2 text-right">' + (num(l.cr) ? fmt(l.cr) : '') + '</td><td class="border-b px-3 py-2 text-right font-semibold whitespace-nowrap">' + side(l.running, l.dn) + '</td></tr>'; }).join('') : '<tr><td colspan="8" class="px-3 py-8 text-center text-gray-500">No account transactions match these filters.</td></tr>') +
+      '</tbody></table></div><p class="text-xs text-gray-500 mt-2">' + result.visible.length + ' transaction(s) · Running balances follow each account’s normal debit or credit balance.</p>';
+    var refresh = p.querySelector('[data-at="refresh"]'); refresh.onclick = render;
+    p.querySelector('[data-at="csv"]').onclick = function () { csv(result); };
+    p.querySelector('[data-at="print"]').onclick = function () { var w = window.open('', '_blank'); if (!w) return; w.document.write('<html><head><title>Account Transactions</title><style>body{font:12px Arial;padding:20px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}td:nth-last-child(-n+3),th:nth-last-child(-n+3){text-align:right}</style></head><body><h2>Account Transactions</h2><p>' + esc(state.from || 'Any date') + ' to ' + esc(state.to || 'Any date') + '</p>' + p.querySelector('#atTable').outerHTML + '</body></html>'); w.document.close(); w.focus(); w.print(); };
+    p.querySelector('#atAccount').onchange = function (e) { state.account = e.target.value; state.source = ''; render(); };
+    p.querySelector('#atFrom').onchange = function (e) { state.from = e.target.value; render(); };
+    p.querySelector('#atTo').onchange = function (e) { state.to = e.target.value; render(); };
+    p.querySelector('#atSource').onchange = function (e) { state.source = e.target.value; render(); };
+    p.querySelector('#atSearch').onchange = function (e) { state.search = e.target.value; render(); };
+    p.querySelector('#atChildren').onchange = function (e) { state.includeChildren = e.target.checked; render(); };
+  }
+  function open() {
+    var p = panel(); if (!p) return;
+    document.querySelectorAll('.report-view').forEach(function (x) { x.classList.add('hidden'); });
+    p.classList.remove('hidden');
+    document.querySelectorAll('.reports-sidebar li').forEach(function (x) { x.classList.remove('active'); });
+    var li = document.querySelector('[data-acx-account-transactions]'); if (li) li.classList.add('active');
+    render();
+  }
+  function hook() {
+    if (typeof window.showReport !== 'function') return false;
+    if (window.showReport.__acxAccountTransactionsWrapped) return true;
+    var original = window.showReport;
+    var wrapped = function (id) { if (id === REPORT_ID) return open(); return original.apply(this, arguments); };
+    wrapped.__acxAccountTransactionsWrapped = true; window.showReport = wrapped; return true;
+  }
+  function boot() { injectSidebar(); hook(); panel(); }
+  boot();
+  var tries = 0, timer = setInterval(function () { boot(); if (++tries > 30) clearInterval(timer); }, 500);
+  if (window.MutationObserver && document.body) {
+    try { new MutationObserver(function () { injectSidebar(); hook(); }).observe(document.body, { childList: true, subtree: true }); } catch (_) {}
+  }
+})();
