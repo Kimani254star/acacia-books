@@ -23,8 +23,8 @@
       ".fr-f select,.fr-f input{font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:5px 7px;background:#fff;min-width:120px}" +
       ".fr-btn{font-size:13px;border:1px solid #1e3a8a;background:#1e3a8a;color:#fff;border-radius:6px;padding:6px 11px;cursor:pointer;font-weight:600}" +
       ".fr-btn:hover{background:#1d4ed8}.fr-btn.ghost{background:#fff;color:#1e3a8a}.fr-btn.ghost:hover{background:#eff6ff}" +
-      "[data-std-bar].uf-off{display:none!important}" +
-      "[data-std-bar].uf-more{display:block!important;margin:0 0 12px;padding:10px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px}" +
+      ".report-view:has([data-uf-bar]) [data-std-bar]:not(.uf-more),[data-std-bar].uf-off{display:none!important}" +
+      ".report-view [data-std-bar].uf-more{display:block!important;margin:0 0 12px;padding:10px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px}" +
       "[data-std-bar].uf-more>div:not(:last-child){display:none!important}" +
       "@media print{.fr-bar,.fr-noprint{display:none!important}}";
     document.head.appendChild(s);
@@ -109,24 +109,29 @@
   }
 
   /* 1. Reports built with the standard "Step 1 / Clear Filter / Apply Filter" block */
+  function liveStd(panel) { return panel.querySelector("[data-std-bar]"); }
   function barStd(panel) {
-    var id = panel.id, std = panel.querySelector("[data-std-bar]");
-    var sq = function (k) { return std.querySelector('[data-std="' + k + '"]'); };
+    var id = panel.id, std = liveStd(panel);
+    var sq = function (k) { var s = liveStd(panel); return s && s.querySelector('[data-std="' + k + '"]'); };
     build(panel, {
       anchor: std, basis: true, compare: true, more: true, print: true,
-      hide: function () { std.classList.add("uf-off"); std.classList.remove("uf-more"); },
-      toggleMore: function () { std.classList.toggle("uf-more"); },
+      hide: function () { hideStd(panel); },
+      toggleMore: function () { var s = liveStd(panel); if (s) { s.classList.remove("uf-off"); s.classList.toggle("uf-more"); } },
       setDates: function (f, t) { if (sq("month")) sq("month").value = ""; if (sq("start")) sq("start").value = f; if (sq("end")) sq("end").value = t; },
       setBasis: function (v) { if (sq("basis")) sq("basis").value = v; },
       setCompare: function (v) {
         var ct = sq("compareType"); if (!ct) return; ct.value = v;
         var lab = sq("compareLabel");
-        if (lab) lab.textContent = "Compare With : " + (v === "previousYear" ? "Previous Year(s)" : v === "previousPeriod" ? "Previous Period(s)" : "Applied") + " ▼";
+        if (lab) lab.textContent = "Compare With : " + (v === "previousYear" ? "Previous Year(s)" : v === "previousPeriod" ? "Previous Period(s)" : "Applied") + " \u25bc";
       },
       apply: function () { window.__stdApply && window.__stdApply(id); },
       csv: function () { window.__stdExport && window.__stdExport(id); },
       print: function () { window.__stdPrint && window.__stdPrint(id); }
     });
+  }
+  /* the old block may be re-created by the report; keep every copy hidden unless "More filters" is open */
+  function hideStd(panel) {
+    panel.querySelectorAll("[data-std-bar]").forEach(function (s) { if (!s.classList.contains("uf-more")) s.classList.add("uf-off"); });
   }
 
   /* 2. Reports using repRefresh / repCsv / repPrint (Slow & Fast moving stock) */
@@ -136,14 +141,18 @@
     var month = panel.querySelector('input[type="month"]'), dates = panel.querySelectorAll('input[type="date"]');
     if (!applyBtn || !month || dates.length < 2) return;
     var row = applyBtn.parentNode.parentNode; // block holding month, range and buttons
+    var cust = [].slice.call(panel.querySelectorAll("button")).filter(function (x) { return /^Customize/.test(x.textContent.trim()); })[0];
+    var tool = cust && cust.parentNode && cust.parentNode.parentNode && cust.parentNode.parentNode !== panel ? cust.parentNode.parentNode : null;
     build(panel, {
-      anchor: row, basis: false, compare: false, more: false, print: !!prBtn,
-      hide: function () { row.style.display = "none"; row.setAttribute("data-uf-legacy", "1"); },
-      toggleMore: function () {},
+      anchor: row, basis: true, compare: true, more: !!tool, print: true,
+      hide: function () { row.style.display = "none"; row.setAttribute("data-uf-legacy", "1"); if (tool) tool.style.display = "none"; },
+      toggleMore: function () { if (tool) tool.style.display = tool.style.display === "none" ? "" : "none"; },
       setDates: function (f, t) { month.value = ""; dates[0].value = f; dates[1].value = t; },
+      setBasis: function (v) { panel.setAttribute("data-uf-basis", v); },
+      setCompare: function (v) { panel.setAttribute("data-uf-compare", v); },
       apply: function () { window.repRefresh && window.repRefresh(applyBtn); },
       csv: function () { csvBtn && window.repCsv(csvBtn); },
-      print: function () { prBtn && window.repPrint(prBtn); }
+      print: function () { prBtn ? window.repPrint(prBtn) : window.print(); }
     });
   }
 
@@ -158,19 +167,49 @@
     box.style.display = "none";
     box.style.margin = "0 0 12px";
     build(panel, {
-      anchor: box, basis: false, compare: false, more: true, print: false,
+      anchor: box, basis: true, compare: true, more: true, print: true,
       hide: function () {},
       toggleMore: function () { box.style.display = box.style.display === "none" ? "flex" : "none"; if (box.style.display === "flex") box.style.flexWrap = "wrap", box.style.gap = "10px", box.style.alignItems = "flex-end"; },
       setDates: function (a, b) { f.value = a; t.value = b; },
       apply: function () { fire(f); },
-      csv: function () { csv && csv.click(); }
+      setBasis: function (v) { panel.setAttribute("data-uf-basis", v); },
+      setCompare: function (v) { panel.setAttribute("data-uf-compare", v); },
+      csv: function () { csv && csv.click(); },
+      print: function () { window.print(); }
     });
+  }
+
+  /* 4. Tax / budget reports that already have a bar: add Basis + Compare with, hide stray old month box */
+  function barBx(panel) {
+    var bar = panel.querySelector(".bx-bar, .vax-bar");
+    if (!bar || bar.getAttribute("data-uf-x")) return;
+    var row = bar.firstElementChild; if (!row) return;
+    bar.setAttribute("data-uf-x", "1");
+    var cls = bar.classList.contains("vax-bar") ? "vax-f" : "bx-f";
+    var anchor = row.querySelector('[data-bx-act="more"], #vaxMore') || row.querySelector('[data-bx-act="apply"], #vaxApply');
+    var have = function (n) { return !!row.querySelector('[data-bx="' + n + '"]'); };
+    var html = "";
+    if (!have("basis")) html += '<label class="' + cls + '">Basis<select data-uf-x="basis"><option value="accrual">Accrual</option><option value="cash">Cash</option></select></label>';
+    html += '<label class="' + cls + '">Compare with<select data-uf-x="compare"><option value="">Nothing</option><option value="previousPeriod">Previous period</option><option value="previousYear">Same period last year</option></select></label>';
+    var tmp = document.createElement("div"); tmp.innerHTML = html;
+    while (tmp.firstChild) anchor.parentNode.insertBefore(tmp.firstChild, anchor);
+    row.querySelectorAll(".acx-rpt-generated-month, [data-acx-bound][type=month]").forEach(function (m) { var b = m.closest(".acx-rpt-generated-month") || m; b.style.display = "none"; });
+    // From/To are only editable for a custom range, like the other reports
+    var pre = row.querySelector('[data-bx="preset"], #vaxPreset');
+    function sync() {
+      var custom = pre && pre.value === "custom";
+      row.querySelectorAll('[data-bx="from"], [data-bx="to"], #vaxFrom, #vaxTo').forEach(function (i) { i.style.background = custom ? "" : "#f1f5f9"; });
+    }
+    if (pre) { pre.addEventListener("change", function () { setTimeout(sync, 0); }); sync(); }
   }
 
   function done(p) { return p.querySelector(":scope > .fr-bar, .fr-bar, .bx-bar, .vax-bar"); }
   function all() {
     document.querySelectorAll(".report-view").forEach(function (p) {
-      if (!p.id || done(p)) return;
+      if (!p.id) return;
+      if (p.querySelector("[data-uf-bar]")) { hideStd(p); return; }
+      if (p.querySelector(".bx-bar, .vax-bar")) { barBx(p); hideStd(p); return; }
+      if (done(p)) return;
       try {
         if (p.querySelector('button[onclick^="repRefresh"]')) barRep(p);
         else if (p.querySelector("[data-std-bar]")) barStd(p);
