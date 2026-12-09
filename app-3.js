@@ -6615,8 +6615,6 @@ Regards,
         <div><label class="block mb-1 font-medium">Body template</label><textarea id="emBody" rows="4" class="border p-2 rounded w-full"></textarea></div>
       </div>
       <button id="emSaveBtn" class="mt-4 bg-blue-900 text-white px-4 py-2 rounded">Save email settings</button>
-      <h4 class="font-semibold mt-6 mb-2">Outbox</h4>
-      <div class="overflow-x-auto max-h-64 overflow-y-auto"><table class="min-w-full text-sm border"><thead class="bg-gray-100"><tr><th class="p-2 border">When</th><th class="p-2 border">To</th><th class="p-2 border">Subject</th><th class="p-2 border">Status</th></tr></thead><tbody id="emOutRows"></tbody></table></div>
     </div>`)),o2.appendChild(el(`
     <div id="secSmsNotify" class="pref-section hidden">
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
