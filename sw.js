@@ -3,7 +3,7 @@
    Strategy: network-first for everything same-origin, cache used only when offline.
    Supabase, Google and other cross-origin calls are never touched. */
 
-const CACHE = 'acacia-books-v5';
+const CACHE = 'acacia-books-v1';
 const CORE = ['./', 'index.html', 'landing.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
