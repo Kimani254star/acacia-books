@@ -207,6 +207,8 @@
   function all() {
     document.querySelectorAll(".report-view").forEach(function (p) {
       if (!p.id) return;
+      // Financial reports (FR) build and manage their own bar - never add a second one
+      if (window.FR && FR.ui && FR.ui.panels && FR.ui.panels[p.id]) return;
       if (p.querySelector("[data-uf-bar]")) { hideStd(p); return; }
       if (p.querySelector(".bx-bar, .vax-bar")) { barBx(p); hideStd(p); return; }
       if (done(p)) return;
