@@ -4,3 +4,10 @@ html[data-theme-chrome] #sidebar,html[data-theme-chrome] #rightSidebar,html[data
 html[data-theme-chrome] #sidebar,html[data-theme-chrome] #rightSidebar,html[data-theme-chrome] #sidebar a:not(:hover),html[data-theme-chrome] #sidebar button:not(:hover),html[data-theme-chrome] #rightSidebar a:not(:hover),html[data-theme-chrome] #rightSidebar button:not(:hover){color:var(--app-sidebar-text)!important}
 html[data-theme-chrome] #layout>div:first-child :is(#welcomeUser,#orgNameHeader,button,a,svg):not(:hover){color:var(--app-sidebar-text)!important}
 html[data-theme-chrome] #layout>div:first-child #globalSearch{color:var(--app-sidebar-text)!important}
+
+/* Data Center sub-nav (Security & Audit Log moved here from Preferences) */
+#DatacenterTab .dc-nav-btn.border-blue-900{color:#1e3a8a;border-color:#1e3a8a}
+html.dark #DatacenterTab .dc-nav-btn{color:#cbd5e1!important;background:transparent!important;border-color:transparent}
+html.dark #DatacenterTab .dc-nav-btn.border-blue-900{color:#93c5fd!important;border-color:#3b82f6!important}
+html.dark #DatacenterTab .dc-panel{color:#e5e7eb}
+html.dark #DatacenterTab .dc-panel label{color:#cbd5e1!important}
