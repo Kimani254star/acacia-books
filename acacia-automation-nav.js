@@ -134,6 +134,7 @@
       }
 
       if (changed) refreshRules();
+      if (typeof W.acxWfPendingUI === 'function') W.acxWfPendingUI();
     } catch (e) {
       console.error('[Automation nav] mount failed:', e);
     }
