@@ -354,7 +354,7 @@ function draw(){
  /* Cash flow trend */
  if($("cashFlowChart")){R=range("cashFlowFilter");B=buckets(R,R.all?minDateOf([{recs:invs,date:gdate},{recs:bills,date:gdate},{recs:tax,date:gdate},{recs:pay,date:gdate},{recs:oc,date:gdate},{recs:man,date:gdate}]):"");
   var inc=zero(B),out=zero(B);
-  addTo(inc,invs,B,inv,gdate);addTo(inc,man.filter(function(e){return e&&(e.type==="Owner Contribution"||e.type==="Other Income")}),B,function(r){return num(r.amount||r.value)},gdate);
+  addTo(inc,invs,B,inv,gdate);addTo(inc,man.filter(function(e){return e&&((e.type==="Owner Contribution"||e.type==="Owner Capital")||e.type==="Other Income")}),B,function(r){return num(r.amount||r.value)},gdate);
   addTo(out,bills,B,g,gdate);addTo(out,tax,B,g,gdate);addTo(out,pay,B,g,gdate);addTo(out,oc,B,g,gdate);
   var net=inc.map(function(v,i){return cv(v-out[i])});
   put("cashFlowChart",B.labels,[{data:net,backgroundColor:net.map(function(e){return e>=0?"rgba(34,197,94,0.6)":"rgba(239,68,68,0.6)"}),borderColor:net.map(function(e){return e>=0?"rgba(34,197,94,1)":"rgba(239,68,68,1)"})}])}
