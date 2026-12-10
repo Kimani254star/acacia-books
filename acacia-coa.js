@@ -464,6 +464,35 @@
       var el = D.getElementById(id);
       if (el) ['input', 'change'].forEach(function (ev) { el.addEventListener(ev, function () { delete el.dataset.acxAuto; }); });
     });
+    // the real parent picker is hidden, so make sure a chosen parent always reaches the hidden fields before saving
+    function syncParent() {
+      var sub = D.getElementById('accountIsSub'), src = D.getElementById('parentAccountSelect'), pc = D.getElementById('parentAccountCode');
+      if (!sub || !sub.checked || !mine.value) return;
+      if (src && src.value !== mine.value) src.value = mine.value;
+      if (W.onParentAccountSelectChange) W.onParentAccountSelectChange();
+      if (pc && !pc.value.trim()) pc.value = mine.value;
+    }
+    var subBox = D.getElementById('accountIsSub');
+    if (subBox) subBox.addEventListener('change', function () {
+      if (!subBox.checked) return;
+      if (mine.value) syncParent();
+      else { try { mine.focus(); mine.style.outline = '2px solid #dc2626'; } catch (e) {} }
+    });
+    mine.addEventListener('change', function () { mine.style.outline = ''; });
+    if (typeof W.addAccount === 'function' && !W.addAccount.__acx) {
+      var add = W.addAccount;
+      W.addAccount = function () {
+        var sub = D.getElementById('accountIsSub');
+        if (sub && sub.checked && !mine.value) {
+          alert('Please choose the Parent Account for this sub account using the "Parent Account" dropdown at the top of the form.');
+          try { mine.focus(); mine.style.outline = '2px solid #dc2626'; } catch (e) {}
+          return;
+        }
+        syncParent();
+        return add.apply(this, arguments);
+      };
+      W.addAccount.__acx = 1;
+    }
     fillParents();
     ['showAddAccountForm', 'coaApplyRoleToForm', 'coaResetRoleForm', 'clearAccountForm', 'editAccount'].forEach(function (name) {
       var f = W[name];
