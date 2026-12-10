@@ -338,6 +338,37 @@
     }
   }
 
+
+  // ---- every tax account, for Tax Payment and the VAT report ----------------------------------------
+  var TAX_TYPES = { 'Tax Payable': 1, 'Tax Recoverable': 1, 'Tax Expense': 1, 'Payroll Liability': 1 };
+  var TAX_ROLES = { vat: 1, wht: 1, itw: 1, paye: 1, nssf: 1, shif: 1, housing: 1, nita: 1, pdedother: 1 };
+  var TAX_WORDS = /\btax|\bvat\b|\bgst\b|\bpaye\b|nssf|shif|nhif|nita|\blevy|\bduty\b|\bduties\b|withh|excise|customs|stamp|social security|housing/i;
+  W.acxTaxAccounts = function () {
+    var list = read(), out = [];
+    function cat(a) {
+      var c = W.getCOACategory ? W.getCOACategory(a) : a.category;
+      if (c === 'Taxes') {
+        var m = (W.COA_TYPE_TO_CATEGORY || {})[a.type], w = low(a.name + ' ' + a.type);
+        c = m === 'Asset' || m === 'Liability' ? m : /receivable|recoverable|input|refund|prepaid/.test(w) ? 'Asset' : /payable|withh|output|paye|nssf|shif|nhif|nita|levy|owed/.test(w) ? 'Liability' : 'Expense';
+      }
+      return c;
+    }
+    list.forEach(function (a) {
+      if (!a || !a.name || a.inactive || a.isParent === true) return;
+      var parent = a.parentName || (a.parentCode && (byCode(list, String(a.parentCode)) || {}).name) || '';
+      var hit = TAX_TYPES[a.type] || (a.systemRole && TAX_ROLES[a.systemRole]) || a.category === 'Taxes' ||
+        TAX_WORDS.test(String(a.type || '')) || TAX_WORDS.test(a.name) || TAX_WORDS.test(parent);
+      if (!hit) return;
+      var c = cat(a), g = a.type === 'Payroll Liability' ? 'Payroll deductions' : c === 'Asset' ? 'Taxes recoverable' : c === 'Expense' ? 'Tax expenses' : c === 'Liability' ? 'Taxes payable' : 'Other tax accounts';
+      out.push({ name: a.name, code: a.code, group: g, type: a.type });
+    });
+    var order = ['Taxes payable', 'Payroll deductions', 'Taxes recoverable', 'Tax expenses', 'Other tax accounts'];
+    out.sort(function (x, y) {
+      return order.indexOf(x.group) - order.indexOf(y.group) || String(x.code).localeCompare(String(y.code), undefined, { numeric: true });
+    });
+    return out;
+  };
+
   // ---- parent first -----------------------------------------------------------------------------
   function num(c) { var s = String(c == null ? '' : c).trim(), n = parseInt(s, 10); return isNaN(n) || String(n) !== s ? NaN : n; }
 
