@@ -311,6 +311,18 @@
         }
       });
     }
+    // when a category is chosen, hide the headings that have no types left under them
+    var flt = W.filterAccountTypeByCategory;
+    if (flt && !flt.__acx) {
+      W.filterAccountTypeByCategory = function () {
+        var r = flt.apply(this, arguments), t = D.getElementById('accountType');
+        if (t) Array.prototype.forEach.call(t.querySelectorAll('optgroup'), function (g) {
+          g.hidden = !Array.prototype.some.call(g.children, function (o) { return !o.hidden; });
+        });
+        return r;
+      };
+      W.filterAccountTypeByCategory.__acx = 1;
+    }
     // Taxes is no longer a class of its own: each tax account is an asset, a liability or an expense
     var cat = D.getElementById('accountCategory');
     if (cat) Array.prototype.slice.call(cat.options).forEach(function (o) { if (o.value === 'Taxes') o.parentNode.removeChild(o); });
