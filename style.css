@@ -23,6 +23,5 @@ html.dark #sidebar :is(a,button,li,summary):hover,html.dark #rightSidebar :is(a,
 html.dark #layout>div:first-child{background:#0b1220!important;color:#e5e7eb!important;border-bottom:1px solid #1f2937!important}
 html.dark #layout>div:first-child :is(#welcomeUser,#orgNameHeader,#awnMount,button,a,svg,span){color:#e5e7eb!important}
 html.dark #layout>div:first-child #globalSearch{background:transparent!important;color:#e5e7eb!important}
-html.dark .bg-blue-900,html.dark .bg-blue-800,html.dark .bg-blue-700,html.dark .bg-blue-600,html.dark .op-savebtn{color:#ffffff!important}
 html.dark .text-blue-900,html.dark .text-blue-800,html.dark .text-blue-700{color:#93c5fd!important}
 html.dark .theme-card,html.dark .theme-card *{color:#e5e7eb!important}

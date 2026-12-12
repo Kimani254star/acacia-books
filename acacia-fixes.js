@@ -407,3 +407,32 @@ function start(){init();var n=0;(function again(){init();wrap();if(++n<20)setTim
 window.acxGraphsDraw=draw;
 document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
 })()}catch(e){console.error("[acacia dashboard graph periods]",e)}
+
+try{(function(){"use strict";
+/* Contrast guard: whatever the theme or Org Branding colours, text must stay readable on its own background.
+   Fixes white-on-white / dark-on-navy conflicts on buttons, tabs, links, headings and coloured blocks. */
+if(window.__acxContrastGuard)return;window.__acxContrastGuard=!0;
+var SEL='button,button *,a,a *,[role=button],.zf-btn,.pref-tab,.op-savebtn,th,summary,label,h1,h2,h3,h4,h5,h6,[class*="bg-"],[class*="bg-"] *';
+var MIN=2.2,MAX=6000;
+function parse(c){var m=/rgba?\(([^)]+)\)/.exec(c||"");if(!m)return null;var p=m[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat);return{r:p[0],g:p[1],b:p[2],a:p.length>3&&!isNaN(p[3])?p[3]:1}}
+function lum(c){var f=[c.r,c.g,c.b].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*f[0]+.7152*f[1]+.0722*f[2]}
+function cr(a,b){var x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+function effBg(el){var n=el;while(n&&n.nodeType===1){var cs=getComputedStyle(n);if(cs.backgroundImage&&cs.backgroundImage!=="none")return null;var c=parse(cs.backgroundColor);if(c&&c.a>=.6)return c;n=n.parentElement}
+return document.documentElement.classList.contains("dark")?{r:17,g:24,b:39,a:1}:{r:255,g:255,b:255,a:1}}
+var WH={r:255,g:255,b:255,a:1},DK={r:17,g:24,b:39,a:1};
+function hasText(el){for(var i=0;i<el.childNodes.length;i++){var n=el.childNodes[i];if(n.nodeType===3&&n.nodeValue.trim())return!0}return!1}
+function check(el){try{if(!el.getClientRects().length||!hasText(el))return;var bg=effBg(el);if(!bg)return;var fg=parse(getComputedStyle(el).color);if(!fg||cr(fg,bg)>=MIN)return;
+el.style.setProperty("color",cr(WH,bg)>=cr(DK,bg)?"#ffffff":"#111827","important");el.setAttribute("data-acx-cg","1")}catch(e){}}
+function pass(){try{document.querySelectorAll("[data-acx-cg]").forEach(function(e){e.style.removeProperty("color");e.removeAttribute("data-acx-cg")});
+var list=document.querySelectorAll(SEL),n=Math.min(list.length,MAX);for(var i=0;i<n;i++)check(list[i])}catch(e){}}
+var t;function later(ms){clearTimeout(t);t=setTimeout(pass,ms||250)}
+function start(){pass();setTimeout(pass,1200);setTimeout(pass,4000);
+try{new MutationObserver(function(){later(300)}).observe(document.body,{childList:!0,subtree:!0})}catch(e){}
+try{new MutationObserver(function(){later(60)}).observe(document.documentElement,{attributes:!0,attributeFilter:["class","data-theme","data-theme-choice"]})}catch(e){}
+try{new MutationObserver(function(){later(120)}).observe(document.head,{childList:!0,subtree:!0,characterData:!0})}catch(e){}
+document.addEventListener("click",function(){later(150)},!0);window.addEventListener("hashchange",function(){later(150)});
+document.addEventListener("mouseover",function(e){var el=e.target&&e.target.closest&&e.target.closest("[data-acx-cg]");if(el){el.style.removeProperty("color");el.removeAttribute("data-acx-cg")}},!0);
+document.addEventListener("mouseout",function(e){var el=e.target;if(!el||el.nodeType!==1)return;setTimeout(function(){check(el)},80)},!0)}
+window.acxContrastGuard=pass;
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):start()
+})()}catch(e){console.error("[acacia contrast guard]",e)}
