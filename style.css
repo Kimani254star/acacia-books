@@ -11,3 +11,18 @@ html.dark #DatacenterTab .dc-nav-btn{color:#cbd5e1!important;background:transpar
 html.dark #DatacenterTab .dc-nav-btn.border-blue-900{color:#93c5fd!important;border-color:#3b82f6!important}
 html.dark #DatacenterTab .dc-panel{color:#e5e7eb}
 html.dark #DatacenterTab .dc-panel label{color:#cbd5e1!important}
+
+/* ===== Dark theme always wins over Org Branding (sidebars, top bar, surfaces, text) ===== */
+html.dark{--acx-bg:#111827;--acx-text:#e5e7eb;--acx-heading-color:#f3f4f6;--acx-link:#60a5fa;--acx-sidebar-text:#e5e7eb;--acx-btn-text:#ffffff;--acx-side-eff:#0b1220}
+html.dark body{background-color:var(--app-bg,#111827)!important;color:var(--app-fg,#e5e7eb)!important}
+html.dark .bg-white{background-color:var(--app-surface,#1f2937)!important}
+html.dark h1,html.dark h2,html.dark h3,html.dark h4,html.dark h5,html.dark h6{color:#f3f4f6!important}
+html.dark #sidebar,html.dark aside#sidebar,html.dark nav#sidebar,html.dark #rightSidebar,html.dark #rightSidebar.bg-black{background-color:#0b1220!important;background-image:none!important;border-color:#1f2937!important;color:#e5e7eb!important}
+html.dark #sidebar :is(a,button,li,ul,summary,label,p,span,h1,h2,h3,div),html.dark #sidebarOrgName,html.dark #rightSidebar :is(a,button,li,span,div){color:#e5e7eb!important}
+html.dark #sidebar :is(a,button,li,summary):hover,html.dark #rightSidebar :is(a,button):hover{background-color:rgba(255,255,255,.10)!important;color:#fff!important}
+html.dark #layout>div:first-child{background:#0b1220!important;color:#e5e7eb!important;border-bottom:1px solid #1f2937!important}
+html.dark #layout>div:first-child :is(#welcomeUser,#orgNameHeader,#awnMount,button,a,svg,span){color:#e5e7eb!important}
+html.dark #layout>div:first-child #globalSearch{background:transparent!important;color:#e5e7eb!important}
+html.dark .bg-blue-900,html.dark .bg-blue-800,html.dark .bg-blue-700,html.dark .bg-blue-600,html.dark .op-savebtn{color:#ffffff!important}
+html.dark .text-blue-900,html.dark .text-blue-800,html.dark .text-blue-700{color:#93c5fd!important}
+html.dark .theme-card,html.dark .theme-card *{color:#e5e7eb!important}

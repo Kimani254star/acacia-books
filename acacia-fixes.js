@@ -93,7 +93,7 @@ function brandPrimary(){try{var g=document.getElementById("acxBrandGlobal");if(!
 function inject(){var s=document.getElementById("acxSidebarThemeFix");if(!s){s=document.createElement("style");s.id="acxSidebarThemeFix"}
 if(s.textContent!==CSS)s.textContent=CSS;
 if(document.head&&document.head.lastElementChild!==s)document.head.appendChild(s)}
-function sync(){try{var col=brandPrimary()||SIDE[themeKey()]||SIDE.light,r=document.documentElement;
+function sync(){try{var col=(themeKey()==="dark"?SIDE.dark:(brandPrimary()||SIDE[themeKey()]||SIDE.light)),r=document.documentElement;
 if(r.style.getPropertyValue("--acx-side-eff")!==col)r.style.setProperty("--acx-side-eff",col);
 ["sidebar","rightSidebar"].forEach(function(id){var e=document.getElementById(id);if(e&&e.style.getPropertyValue("background-color")!==col)e.style.setProperty("background-color",col,"important")})}catch(e){}}
 function run(){inject();sync()}
