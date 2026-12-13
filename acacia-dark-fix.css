@@ -1,0 +1,24 @@
+/* Dark mode colours that do not depend on the company brand colour */
+html.dark:not(#_):not(#__) .bg-blue-600,html.dark:not(#_):not(#__) .bg-blue-700,html.dark:not(#_):not(#__) .bg-blue-800,html.dark:not(#_):not(#__) .bg-blue-900,html.dark:not(#_):not(#__) .bg-indigo-600,html.dark:not(#_):not(#__) .bg-indigo-700,html.dark:not(#_):not(#__) .bg-indigo-900{background-color:#2563eb!important;color:#fff!important}
+html.dark:not(#_):not(#__) .bg-blue-600 *,html.dark:not(#_):not(#__) .bg-blue-700 *,html.dark:not(#_):not(#__) .bg-blue-800 *,html.dark:not(#_):not(#__) .bg-blue-900 *,html.dark:not(#_):not(#__) .bg-indigo-600 *,html.dark:not(#_):not(#__) .bg-indigo-700 *,html.dark:not(#_):not(#__) .bg-indigo-900 *{color:#fff!important}
+html.dark:not(#_):not(#__) .bg-red-500,html.dark:not(#_):not(#__) .bg-red-600,html.dark:not(#_):not(#__) .bg-red-700{background-color:#b91c1c!important;color:#fff!important}
+html.dark:not(#_):not(#__) .bg-red-500 *,html.dark:not(#_):not(#__) .bg-red-600 *,html.dark:not(#_):not(#__) .bg-red-700 *{color:#fff!important}
+html.dark:not(#_):not(#__) .bg-green-600,html.dark:not(#_):not(#__) .bg-green-700,html.dark:not(#_):not(#__) .bg-emerald-600{background-color:#15803d!important;color:#fff!important}
+html.dark:not(#_):not(#__) .bg-green-600 *,html.dark:not(#_):not(#__) .bg-green-700 *,html.dark:not(#_):not(#__) .bg-emerald-600 *{color:#fff!important}
+html.dark:not(#_):not(#__) .bg-gray-300,html.dark:not(#_):not(#__) .bg-gray-400{background-color:#4b5563!important;color:#f9fafb!important}
+html.dark:not(#_):not(#__) .bg-blue-50,html.dark:not(#_):not(#__) .bg-blue-100{background-color:#1e3a5f!important;color:#dbeafe!important}
+html.dark:not(#_):not(#__) .bg-blue-50 td,html.dark:not(#_):not(#__) .bg-blue-100 td,html.dark:not(#_):not(#__) .bg-blue-50 th,html.dark:not(#_):not(#__) .bg-blue-100 th{background-color:#1e3a5f!important;color:#dbeafe!important}
+html.dark:not(#_):not(#__) .bg-indigo-50,html.dark:not(#_):not(#__) .bg-indigo-100{background-color:#312e81!important;color:#e0e7ff!important}
+html.dark:not(#_):not(#__) .bg-indigo-50 td,html.dark:not(#_):not(#__) .bg-indigo-100 td,html.dark:not(#_):not(#__) .bg-indigo-50 th,html.dark:not(#_):not(#__) .bg-indigo-100 th{background-color:#312e81!important;color:#e0e7ff!important}
+html.dark:not(#_):not(#__) .bg-green-50,html.dark:not(#_):not(#__) .bg-green-100{background-color:#14432a!important;color:#dcfce7!important}
+html.dark:not(#_):not(#__) .bg-green-50 td,html.dark:not(#_):not(#__) .bg-green-100 td,html.dark:not(#_):not(#__) .bg-green-50 th,html.dark:not(#_):not(#__) .bg-green-100 th{background-color:#14432a!important;color:#dcfce7!important}
+html.dark:not(#_):not(#__) .bg-red-50,html.dark:not(#_):not(#__) .bg-red-100{background-color:#4c1d1d!important;color:#fee2e2!important}
+html.dark:not(#_):not(#__) .bg-red-50 td,html.dark:not(#_):not(#__) .bg-red-100 td,html.dark:not(#_):not(#__) .bg-red-50 th,html.dark:not(#_):not(#__) .bg-red-100 th{background-color:#4c1d1d!important;color:#fee2e2!important}
+html.dark:not(#_):not(#__) .bg-yellow-50,html.dark:not(#_):not(#__) .bg-yellow-100{background-color:#453a11!important;color:#fef9c3!important}
+html.dark:not(#_):not(#__) .bg-yellow-50 td,html.dark:not(#_):not(#__) .bg-yellow-100 td,html.dark:not(#_):not(#__) .bg-yellow-50 th,html.dark:not(#_):not(#__) .bg-yellow-100 th{background-color:#453a11!important;color:#fef9c3!important}
+html.dark:not(#_):not(#__) .bg-amber-50,html.dark:not(#_):not(#__) .bg-amber-100{background-color:#4a3310!important;color:#fef3c7!important}
+html.dark:not(#_):not(#__) .bg-amber-50 td,html.dark:not(#_):not(#__) .bg-amber-100 td,html.dark:not(#_):not(#__) .bg-amber-50 th,html.dark:not(#_):not(#__) .bg-amber-100 th{background-color:#4a3310!important;color:#fef3c7!important}
+html.dark:not(#_):not(#__) .bg-orange-50,html.dark:not(#_):not(#__) .bg-orange-100{background-color:#4a2a10!important;color:#ffedd5!important}
+html.dark:not(#_):not(#__) .bg-orange-50 td,html.dark:not(#_):not(#__) .bg-orange-100 td,html.dark:not(#_):not(#__) .bg-orange-50 th,html.dark:not(#_):not(#__) .bg-orange-100 th{background-color:#4a2a10!important;color:#ffedd5!important}
+html.dark:not(#_):not(#__) .text-blue-700:not([class*="bg-blue-6"]):not([class*="bg-blue-7"]):not([class*="bg-blue-8"]):not([class*="bg-blue-9"]),html.dark:not(#_):not(#__) .text-blue-800:not([class*="bg-blue-6"]):not([class*="bg-blue-7"]):not([class*="bg-blue-8"]):not([class*="bg-blue-9"]),html.dark:not(#_):not(#__) .text-blue-900:not([class*="bg-blue-6"]):not([class*="bg-blue-7"]):not([class*="bg-blue-8"]):not([class*="bg-blue-9"]),html.dark:not(#_):not(#__) .text-indigo-900:not([class*="bg-blue-6"]):not([class*="bg-blue-7"]):not([class*="bg-blue-8"]):not([class*="bg-blue-9"]){color:#93c5fd!important}
+html.dark:not(#_):not(#__) tr.bg-blue-50>td,html.dark:not(#_):not(#__) tr.bg-indigo-50>td{color:#dbeafe!important}
