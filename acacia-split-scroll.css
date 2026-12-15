@@ -1,13 +1,1 @@
-/* Inventory list and item history side by side: each column scrolls on its own */
-@media (min-width:900px){
-  #inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden)){align-items:flex-start!important;height:calc(100vh - 90px);min-height:420px;overflow:hidden}
-  #inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden))>.accounts-list-box{height:100%;max-height:none!important;overflow:auto!important;overscroll-behavior:contain;min-width:0}
-  #inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden))>.accounts-list-box>div{max-height:none!important;overflow:visible!important;margin-bottom:0!important}
-  #inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden))>.accounts-list-box thead th{position:sticky;top:0;z-index:2}
-  #inventoryDetailsSection[data-acx-sh]:not(.hidden){height:100%;max-height:none!important;overflow:hidden!important;min-width:0}
-  #inventoryDetailsSection[data-acx-sh] #acxShCard.inline{height:100%;display:flex;flex-direction:column}
-  #inventoryDetailsSection[data-acx-sh] #acxShCard .sh-body{flex:1;min-height:0;max-height:none!important;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
-  #inventoryDetailsSection[data-acx-sh] #acxShCard .sh-split{display:flex;flex:1;min-height:0;overflow:hidden}
-  #inventoryDetailsSection[data-acx-sh] #acxShCard .sh-list,
-  #inventoryDetailsSection[data-acx-sh] #acxShCard .sh-box{overflow:auto;min-height:0;overscroll-behavior:contain}
-}
+@media(min-width:900px){#inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden)){align-items:flex-start!important;height:calc(100vh - 90px);min-height:420px;overflow:hidden}#inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden))>.accounts-list-box{height:100%;max-height:none!important;overflow:auto!important;overscroll-behavior:contain;min-width:0}#inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden))>.accounts-list-box>div{max-height:none!important;overflow:visible!important;margin-bottom:0!important}#inventoryListSection:has(>#inventoryDetailsSection[data-acx-sh]:not(.hidden))>.accounts-list-box thead th{position:sticky;top:0;z-index:2}#inventoryDetailsSection[data-acx-sh]:not(.hidden){height:100%;max-height:none!important;overflow:hidden!important;min-width:0}#inventoryDetailsSection[data-acx-sh] #acxShCard.inline{height:100%;display:flex;flex-direction:column}#inventoryDetailsSection[data-acx-sh] #acxShCard .sh-body{flex:1;min-height:0;max-height:none!important;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}#inventoryDetailsSection[data-acx-sh] #acxShCard .sh-split{display:flex;flex:1;min-height:0;overflow:hidden}#inventoryDetailsSection[data-acx-sh] #acxShCard .sh-list,#inventoryDetailsSection[data-acx-sh] #acxShCard .sh-box{overflow:auto;min-height:0;overscroll-behavior:contain}}
